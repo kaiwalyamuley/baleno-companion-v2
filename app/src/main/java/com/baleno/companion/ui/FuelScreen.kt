@@ -102,12 +102,14 @@ fun FuelScreen() {
 @Composable
 private fun AddFuelDialog(defaultOdo: Double, defaultPrice: Double, onDismiss: () -> Unit, onSave: (FuelEntry) -> Unit) {
     var odo by remember { mutableStateOf(Fmt.num(defaultOdo, 0)) }
-    var litres by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
     var price by remember { mutableStateOf(Fmt.num(defaultPrice, 2)) }
     var full by remember { mutableStateOf(true) }
     val odoV = odo.toDoubleOrNull()
-    val litresV = litres.toDoubleOrNull()?.takeIf { it > 0 }
+    val amountV = amount.toDoubleOrNull()?.takeIf { it > 0 }
     val priceV = price.toDoubleOrNull()?.takeIf { it > 0 }
+    // Litres = amount paid ÷ price per litre (what the pump receipt shows).
+    val litresV = if (amountV != null && priceV != null) amountV / priceV else null
     val valid = odoV != null && litresV != null && priceV != null
 
     AlertDialog(
@@ -116,9 +118,12 @@ private fun AddFuelDialog(defaultOdo: Double, defaultPrice: Double, onDismiss: (
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 NumberField(odo, { odo = it }, "Odometer reading (km)")
-                NumberField(litres, { litres = it }, "Litres")
                 NumberField(price, { price = it }, "Price per litre (₹)")
-                if (litresV != null && priceV != null) Text("Total: ${Fmt.money(litresV * priceV)}")
+                NumberField(amount, { amount = it }, "Amount paid (₹)")
+                Text(
+                    if (litresV != null) "= ${Fmt.num(litresV, 2)} litres" else "Litres are worked out from the amount and price",
+                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = full, onCheckedChange = { full = it })
                     Text("Filled to full tank")
@@ -130,7 +135,7 @@ private fun AddFuelDialog(defaultOdo: Double, defaultPrice: Double, onDismiss: (
                 enabled = valid,
                 onClick = {
                     if (odoV != null && litresV != null && priceV != null) {
-                        onSave(FuelEntry(time = System.currentTimeMillis(), odometerKm = odoV, litres = litresV, pricePerLitre = priceV, fullTank = full))
+                        onSave(FuelEntry(time = System.currentTimeMillis(), odometerKm = odoV, litres = Math.round(litresV * 100) / 100.0, pricePerLitre = priceV, fullTank = full))
                     }
                 },
             ) { Text("Save") }

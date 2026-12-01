@@ -80,6 +80,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent { AppRoot() }
+        // Steering-wheel voice button (VOICE_COMMAND) opens the assistant.
+        if (isVoiceIntent(intent)) Voice.start()
 
         val needed = buildList {
             if (!Perms.hasLocation(this@MainActivity)) {
@@ -102,6 +104,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (isVoiceIntent(intent)) { Voice.start(); return }
         if (intent.hasCategory(android.content.Intent.CATEGORY_HOME) || intent.action == android.content.Intent.ACTION_MAIN) {
             HomeNav.requests.value++
         }
@@ -112,6 +115,9 @@ class MainActivity : ComponentActivity() {
         // Starting from the foreground is the most reliable path on every Android version.
         startTrackingIfAllowed()
     }
+
+    private fun isVoiceIntent(i: android.content.Intent?) =
+        i?.action == android.content.Intent.ACTION_VOICE_COMMAND || i?.action == "android.intent.action.SEARCH_LONG_PRESS"
 
     private fun startTrackingIfAllowed() {
         if (BalenoApp.repo.prefs.current.autoStart) TrackingService.start(this)
@@ -281,8 +287,20 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
                 ) { page ->
                     // Neighbouring pages fade and shrink slightly while you swipe.
                     val offset = ((pager.currentPage - page) + pager.currentPageOffsetFraction).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
+                    val gestureContext = androidx.compose.ui.platform.LocalContext.current
                     Box(
                         Modifier.fillMaxSize()
+                            .then(
+                                // Multi-finger shortcuts on every screen except the map (two fingers zoom there).
+                                if (dockTabs[page] == Tab.Map) Modifier else Modifier.multiFingerGestures(
+                                    onUp = { GestureActions.volumeUp(gestureContext) },
+                                    onDown = { GestureActions.toggleMute(gestureContext) },
+                                    onLeft = { next(gestureContext); android.widget.Toast.makeText(gestureContext, "Next song", android.widget.Toast.LENGTH_SHORT).show() },
+                                    onRight = { previous(gestureContext); android.widget.Toast.makeText(gestureContext, "Previous song", android.widget.Toast.LENGTH_SHORT).show() },
+                                    onTwoFingerTap = { playPause(gestureContext) },
+                                    onThreeFingerTap = { Voice.start() },
+                                )
+                            )
                             .graphicsLayer {
                                 alpha = 1f - 0.45f * offset
                                 val s = 1f - 0.05f * offset
@@ -320,6 +338,20 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
 
         // Phone notifications slide in from the top on every screen.
         NotificationToast(Modifier.align(Alignment.TopCenter).padding(top = 12.dp), driving = driving) { go(Tab.Phone) }
+        // Clock on every screen (Home already shows the time in its header).
+        if (tab != Tab.Home) {
+            val clockNow by rememberNow(15_000)
+            androidx.compose.material3.Text(
+                com.baleno.companion.util.Fmt.clock(clockNow),
+                fontFamily = com.baleno.companion.ui.theme.Orbitron,
+                fontSize = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp),
+                color = LocalPalette.current.text,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 14.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (LocalPalette.current.dark) Color(0xCC101419) else Color(0xCCFFFFFF))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
         // Head-up speed strip on every screen except Home while driving.
         if (live.gpsFix && live.speedKmh > 5 && tab != Tab.Home) {
             HudStrip(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 8.dp))
@@ -337,6 +369,7 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
         VoiceOverlay(onOpenTab = { go(it) })
 
         SmartMusicWatcher()
+        AutoMusicWatcher()
         MonthlyReportOverlay()
 
         if (showPicker && !showWelcome) ProfilePicker { showPicker = false }

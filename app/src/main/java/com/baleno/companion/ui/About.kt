@@ -39,6 +39,13 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
+    "Quick picks now actually play (background play where possible)",
+    "Music auto-starts above 20 km/h at low volume (YouTube Music)",
+    "Search suggestions in Media and on the Map",
+    "Next turn shown in the Home Navigate widget",
+    "Clock on every screen; ambient low-brightness screensaver",
+    "More gestures (next/previous, play/pause, voice) and steering voice button",
+    "Fuel log works out litres from amount and price",
     "Lyrics with album and year on the Media tab",
     "Head-up speed strip while driving on every screen",
     "Road speed limits (sign under the gauge, smarter beep)",

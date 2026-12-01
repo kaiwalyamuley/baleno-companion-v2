@@ -95,11 +95,7 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
     }
     val todayKm = trips.filter { it.startTime >= dayStart }.sumOf { it.distanceKm }
 
-    // Two fingers: swipe up = volume up, swipe down = mute.
-    Column(
-        Modifier.fillMaxSize().twoFingerSwipe(onUp = { GestureActions.volumeUp(context) }, onDown = { GestureActions.toggleMute(context) }),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // ── Header ──
         Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(Fmt.clock(now), fontFamily = Orbitron, fontSize = 28.sp, fontWeight = FontWeight.Normal)
@@ -249,6 +245,30 @@ internal fun NavigateCard(modifier: Modifier, onOpenMap: () -> Unit) {
         value = if (settings.arrivalAssist && lat != null && lon != null) {
             runCatching { ArrivalAssist.suggest(context, repo, lat, lon, System.currentTimeMillis()) }.getOrNull()
         } else null
+    }
+    val nav by com.baleno.companion.media.NavWatcher.instruction.collectAsState()
+    val n = nav
+    if (n != null) {
+        // Navigating: show the next turn right here.
+        Panel(modifier.pressable { runCatching { n.open?.send() }.onFailure { onOpenMap() } }, padding = 16.dp, spacing = 6.dp) {
+            BoardLabel("NAVIGATING · ${n.appName.uppercase()}")
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(52.dp).clip(CircleShape).background(Accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                    val arrow = n.arrow
+                    if (arrow != null) androidx.compose.foundation.Image(arrow, contentDescription = null, modifier = Modifier.size(34.dp))
+                    else Icon(androidx.compose.material.icons.Icons.Filled.Navigation, contentDescription = null, tint = Accent, modifier = Modifier.size(30.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(n.distance, fontFamily = Orbitron, fontSize = 24.sp, maxLines = 1)
+                    Text(n.instruction, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text(n.eta, style = MaterialTheme.typography.labelLarge, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        return
     }
     Panel(modifier, padding = 16.dp) {
         BoardLabel("NAVIGATE")

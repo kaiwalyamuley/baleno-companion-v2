@@ -78,8 +78,8 @@ fun SmartMusicWatcher() {
     var offeredTrip by remember { mutableStateOf<Long?>(null) }
     var highwayTrip by remember { mutableStateOf<Long?>(null) }
     val trip = live.tripId
-    LaunchedEffect(trip, settings.smartMusic) {
-        if (trip != null && trip != offeredTrip && settings.smartMusic) {
+    LaunchedEffect(trip, settings.smartMusic, settings.autoMusic) {
+        if (trip != null && trip != offeredTrip && settings.smartMusic && !settings.autoMusic) {
             delay(15_000)
             offeredTrip = trip
             if (!musicOn) SmartMusic.suggestion.value = SmartMusic.forDriveStart()
@@ -95,6 +95,33 @@ fun SmartMusicWatcher() {
     }
     val s by SmartMusic.suggestion.collectAsState()
     LaunchedEffect(s) { if (s != null) { delay(20_000); SmartMusic.suggestion.value = null } }
+}
+
+private object AutoMusicState { var startedForTrip: Long? = null }
+
+/**
+ * Auto-start music: once per drive, the first time you pass 20 km/h with nothing playing, set a
+ * low volume and start your default music app (YouTube Music unless you chose another).
+ */
+@Composable
+fun AutoMusicWatcher() {
+    val context = LocalContext.current
+    val settings by BalenoApp.repo.settings.collectAsState()
+    val live by Live.status.collectAsState()
+    val trip = live.tripId
+    val moving = live.gpsFix && live.speedKmh > 20
+    LaunchedEffect(moving, trip, settings.autoMusic) {
+        if (!settings.autoMusic || !moving || trip == null || AutoMusicState.startedForTrip == trip) return@LaunchedEffect
+        AutoMusicState.startedForTrip = trip
+        val am = context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+        if (am.isMusicActive) return@LaunchedEffect
+        runCatching {
+            val max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+            val target = (max * settings.autoMusicVolume).toInt().coerceIn(1, max)
+            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, target, 0)
+        }
+        startDefaultMusic(context)
+    }
 }
 
 @Composable

@@ -239,16 +239,36 @@ private fun GoogleSdkMapScreen() {
 
         // Search + turn-by-turn
         Column(Modifier.align(Alignment.TopStart).padding(14.dp).width(400.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            var typing by remember { mutableStateOf(false) }
             OutlinedTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = { query = it; typing = true },
                 placeholder = { Text("Search a place or address") },
                 singleLine = true,
-                trailingIcon = { IconButton(onClick = { search() }) { Icon(Icons.Filled.Search, contentDescription = "Search") } },
+                trailingIcon = { IconButton(onClick = { typing = false; search() }) { Icon(Icons.Filled.Search, contentDescription = "Search") } },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { search() }),
+                keyboardActions = KeyboardActions(onSearch = { typing = false; search() }),
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(palette.glassTop),
             )
+            val places by androidx.compose.runtime.produceState(emptyList<com.baleno.companion.util.Geo.Place>(), query, typing) {
+                value = emptyList()
+                if (typing && query.trim().length >= 3) {
+                    kotlinx.coroutines.delay(400)
+                    value = com.baleno.companion.util.Suggest.places(query, health.lat, health.lon)
+                }
+            }
+            SuggestionList(
+                items = if (typing) places else emptyList(),
+                label = { it.name },
+                icon = { androidx.compose.material.icons.Icons.Filled.Search },
+            ) { place ->
+                typing = false
+                query = place.name.substringBefore(',')
+                dest = LatLng(place.lat, place.lon)
+                destName = place.name
+                follow = false
+                scope.launch { runCatching { camera.animate(CameraUpdateFactory.newLatLngZoom(LatLng(place.lat, place.lon), 15f), 900) } }
+            }
             nav?.let { n ->
                 TurnCard(n.distance, n.instruction, n.eta, n.appName, n.arrow) { runCatching { n.open?.send() } }
             }

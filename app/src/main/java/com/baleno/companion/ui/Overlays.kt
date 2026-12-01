@@ -182,7 +182,17 @@ fun Screensaver(onWake: () -> Unit) {
     val t = rememberInfiniteTransition(label = "saver")
     val dx by t.animateFloat(-40f, 40f, infiniteRepeatable(tween(47_000), RepeatMode.Reverse), label = "dx")
     val dy by t.animateFloat(-24f, 24f, infiniteRepeatable(tween(31_000), RepeatMode.Reverse), label = "dy")
+    // Ambient, low brightness while it shows; the previous brightness comes back on wake.
+    val activity = context as? android.app.Activity
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val w = activity?.window
+        val before = w?.attributes?.screenBrightness
+        w?.let { it.attributes = it.attributes.apply { screenBrightness = 0.05f } }
+        onDispose { if (w != null && before != null) w.attributes = w.attributes.apply { screenBrightness = before } }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black).pressable(onWake), contentAlignment = Alignment.Center) {
+        AmbientBackground(Accent, intensity = 0.5f)
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
         Column(Modifier.offset(dx.dp, dy.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(Fmt.clock(now), fontFamily = Orbitron, fontSize = 120.sp, color = Color.White.copy(alpha = 0.78f))
             Text(

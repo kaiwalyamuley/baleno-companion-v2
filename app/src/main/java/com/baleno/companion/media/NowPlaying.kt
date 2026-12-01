@@ -67,6 +67,13 @@ object NowPlaying {
 
     val hasController: Boolean get() = target != null
 
+    /** A controller for a specific music app (to play a search in the background), if we have one. */
+    fun controllerFor(pkg: String): MediaController? =
+        listOfNotNull(controller, notificationController, browserController).firstOrNull { it.packageName == pkg }
+
+    /** Any active media controller, e.g. to start playback hands-free. */
+    fun anyController(): MediaController? = target
+
     /** For the Settings screen: where the song info currently comes from. */
     fun sourceName(): String = when {
         track.value != null -> "Media session"

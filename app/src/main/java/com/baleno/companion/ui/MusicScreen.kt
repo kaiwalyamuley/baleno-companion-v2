@@ -52,6 +52,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,7 +84,7 @@ import kotlinx.coroutines.withContext
 data class MusicApp(val pkg: String, val label: String, val icon: ImageBitmap?)
 
 private const val SPOTIFY = "com.spotify.music"
-private const val YT_MUSIC = "com.google.android.apps.youtube.music"
+internal const val YT_MUSIC = "com.google.android.apps.youtube.music"
 
 private val KnownMusicApps = listOf(
     SPOTIFY to "Spotify",
@@ -110,7 +111,8 @@ fun MusicScreen() {
     val apps by produceState(emptyList<MusicApp>()) { value = withContext(Dispatchers.IO) { findMusicApps(context) } }
     var query by rememberSaveable { mutableStateOf("") }
 
-    val preferred = apps.firstOrNull { it.pkg == settings.musicApp } ?: apps.firstOrNull()
+    // Default music app: your choice, else YouTube Music, else the first installed.
+    val preferred = apps.firstOrNull { it.pkg == settings.musicApp.ifBlank { YT_MUSIC } } ?: apps.firstOrNull()
     val recent = settings.recentMusic.split('\n').filter { it.isNotBlank() }
 
     fun play(text: String, app: MusicApp?) {
@@ -169,16 +171,37 @@ fun MusicScreen() {
             if (settings.lyrics) LyricsPanel(ui.track, Modifier.fillMaxWidth())
             Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
                 BoardLabel("SEARCH & PLAY")
+                var typing by remember { mutableStateOf(false) }
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it; typing = true },
                     placeholder = { Text("Song, artist, album or playlist") },
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { play(query, preferred) }),
+                    keyboardActions = KeyboardActions(onSearch = { typing = false; play(query, preferred) }),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // Suggestions as you type: your recent searches first, then YouTube's suggestions.
+                val online by produceState(emptyList<String>(), query, typing) {
+                    value = emptyList()
+                    if (typing && query.trim().length >= 2) {
+                        kotlinx.coroutines.delay(300)
+                        value = com.baleno.companion.util.Suggest.music(query)
+                    }
+                }
+                val fromRecent = if (typing && query.isNotBlank()) recent.filter { it.contains(query.trim(), true) }.take(3) else emptyList()
+                val suggestions = (fromRecent + online).distinctBy { it.lowercase() }
+                    .filter { !it.equals(query.trim(), true) }.take(6)
+                SuggestionList(
+                    items = if (typing) suggestions else emptyList(),
+                    label = { it },
+                    icon = { if (it in fromRecent) Icons.Filled.History else Icons.Filled.Search },
+                ) { pick ->
+                    query = pick
+                    typing = false
+                    play(pick, preferred)
+                }
                 val spotify = apps.firstOrNull { it.pkg == SPOTIFY }
                 val yt = apps.firstOrNull { it.pkg == YT_MUSIC }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -325,7 +348,7 @@ private fun findMusicApps(context: Context): List<MusicApp> {
 internal fun voicePlay(context: Context, query: String): String? {
     val s = com.baleno.companion.BalenoApp.repo.prefs.current
     val apps = findMusicApps(context)
-    val app = apps.firstOrNull { it.pkg == s.musicApp } ?: apps.firstOrNull() ?: return null
+    val app = apps.firstOrNull { it.pkg == s.musicApp.ifBlank { YT_MUSIC } } ?: apps.firstOrNull() ?: return null
     playFromSearch(context, app, query, s.musicReturn)
     return app.label
 }
@@ -335,10 +358,32 @@ internal fun voicePlay(context: Context, query: String): String? {
  * Assistant). Optionally brings the dashboard back once playback has started.
  */
 private fun playFromSearch(context: Context, app: MusicApp, query: String, comeBack: Boolean) {
+    val appCtx = context.applicationContext
+    val handler = Handler(Looper.getMainLooper())
+    val am = appCtx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    val before = com.baleno.companion.media.NowPlaying.controllerFor(app.pkg)?.metadata?.description?.title?.toString()
+
+    // 1) Best: ask the app's own media session to play it in the background (no screen switch).
+    val controller = com.baleno.companion.media.NowPlaying.controllerFor(app.pkg)
+    if (controller != null && runCatching { controller.transportControls.playFromSearch(query, android.os.Bundle()) }.isSuccess) {
+        Toast.makeText(context, "Playing \"$query\" on ${app.label}", Toast.LENGTH_SHORT).show()
+        // If the app ignored it (nothing changed after 3 s), fall back to opening the app.
+        handler.postDelayed({
+            val now = controller.metadata?.description?.title?.toString()
+            val playing = controller.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING
+            if (!(playing && now != before)) openAndPlay(appCtx, app, query, comeBack, handler, am)
+        }, 3_000)
+        return
+    }
+    openAndPlay(appCtx, app, query, comeBack, handler, am)
+}
+
+/** Opens the app with "play from search" (as Google Assistant does) and comes back once music plays. */
+private fun openAndPlay(context: Context, app: MusicApp, query: String, comeBack: Boolean, handler: Handler, am: android.media.AudioManager) {
     val intent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
         .setPackage(app.pkg)
-        .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
         .putExtra(SearchManager.QUERY, query)
+        .putExtra("android.intent.extra.START_PLAYBACK", true)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         context.startActivity(intent)
@@ -350,14 +395,37 @@ private fun playFromSearch(context: Context, app: MusicApp, query: String, comeB
         return
     }
     if (comeBack) {
-        val app2 = context.applicationContext
-        Handler(Looper.getMainLooper()).postDelayed({
-            runCatching {
-                app2.startActivity(
-                    Intent(app2, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                )
-            }
-        }, 4_000)
+        // Return to the dashboard only once music is actually playing (checks at 5 s and 9 s),
+        // so if the app only showed results you stay there to tap a song.
+        fun back() = runCatching {
+            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }
+        handler.postDelayed({
+            if (am.isMusicActive) back() else handler.postDelayed({ if (am.isMusicActive) back() }, 4_000)
+        }, 5_000)
     }
+}
+
+/** Starts music hands-free in your default app: resume via the media session, else open it and play. */
+internal fun startDefaultMusic(context: Context) {
+    val s = com.baleno.companion.BalenoApp.repo.prefs.current
+    val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    if (am.isMusicActive) return
+    val pkg = s.musicApp.ifBlank { YT_MUSIC }
+    // 1) Resume the last player through its session, or a media "play" key.
+    val c = com.baleno.companion.media.NowPlaying.controllerFor(pkg) ?: com.baleno.companion.media.NowPlaying.anyController()
+    if (c != null) runCatching { c.transportControls.play() }
+    else {
+        runCatching {
+            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+            am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+        }
+    }
+    // 2) Still silent after 3 s: open the app and ask it to play (empty search = "play some music").
+    Handler(Looper.getMainLooper()).postDelayed({
+        if (!am.isMusicActive) {
+            val app = findMusicApps(context).firstOrNull { it.pkg == pkg } ?: findMusicApps(context).firstOrNull() ?: return@postDelayed
+            openAndPlay(context.applicationContext, app, "", comeBack = true, handler = Handler(Looper.getMainLooper()), am = am)
+        }
+    }, 3_000)
 }

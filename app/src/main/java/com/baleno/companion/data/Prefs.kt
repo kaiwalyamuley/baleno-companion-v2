@@ -114,6 +114,11 @@ data class Settings(
     val widgetOrder: String = "",
     val widgetsHidden: String = "",
     val widgetsInView: Int = 3,
+    // ── v2.3 ──
+    /** Start music by itself once per drive above 20 km/h (default app: YouTube Music). */
+    val autoMusic: Boolean = true,
+    /** Volume for auto-started music, as a fraction of max (low by default). */
+    val autoMusicVolume: Double = 0.3,
 )
 
 /** v2 has no drive modes: speed volume is simply your setting. */
@@ -212,6 +217,8 @@ class Prefs(context: Context) {
             widgetOrder = sp.getString("widgetOrder", d.widgetOrder) ?: "",
             widgetsHidden = sp.getString("widgetsHidden", d.widgetsHidden) ?: "",
             widgetsInView = sp.getInt("widgetsInView", d.widgetsInView),
+            autoMusic = sp.getBoolean("autoMusic", d.autoMusic),
+            autoMusicVolume = sp.getDouble("autoMusicVolume", d.autoMusicVolume),
         )
     }
 
@@ -282,6 +289,8 @@ class Prefs(context: Context) {
             .putString("widgetOrder", s.widgetOrder)
             .putString("widgetsHidden", s.widgetsHidden)
             .putInt("widgetsInView", s.widgetsInView)
+            .putBoolean("autoMusic", s.autoMusic)
+            .putString("autoMusicVolume", s.autoMusicVolume.toString())
             .apply()
     }
 

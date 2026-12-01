@@ -269,6 +269,21 @@ fun SettingsScreen() {
                 SwitchRow("Red night mode on highways (70+ km/h)", s.redNight) { v -> repo.prefs.update { it.copy(redNight = v) } }
                 SwitchRow("Lyrics on the Media tab", s.lyrics) { v -> repo.prefs.update { it.copy(lyrics = v) } }
                 SwitchRow("Music suggestion when a drive starts", s.smartMusic) { v -> repo.prefs.update { it.copy(smartMusic = v) } }
+                SwitchRow("Auto-start music above 20 km/h", s.autoMusic) { v -> repo.prefs.update { it.copy(autoMusic = v) } }
+                if (s.autoMusic) {
+                    Text("Start volume: ${(s.autoMusicVolume * 100).toInt()}% · plays your default music app (YouTube Music unless you pick another on the Media tab)", style = MaterialTheme.typography.labelMedium, color = Muted)
+                    androidx.compose.material3.Slider(
+                        value = s.autoMusicVolume.toFloat(), valueRange = 0.1f..0.7f,
+                        onValueChange = { v -> repo.prefs.update { it.copy(autoMusicVolume = v.toDouble()) } },
+                    )
+                }
+                Text("Gestures", color = Muted, style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "Two fingers: swipe up = louder · down = mute · left = next song · right = previous · tap = play/pause\n" +
+                        "Three-finger tap = voice assistant · hold Home in the dock = voice · long-press the speedometer = navigate home\n" +
+                        "Steering voice button: choose Baleno Companion when asked, if your head unit sends it to apps",
+                    style = MaterialTheme.typography.labelMedium, color = Muted,
+                )
                 var tank by remember { mutableStateOf(Fmt.num(s.tankLitres, 0)) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NumberField(tank, { tank = it }, "Fuel tank size (litres)", Modifier.weight(1f))
