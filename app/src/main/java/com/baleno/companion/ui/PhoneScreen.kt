@@ -118,6 +118,8 @@ fun PhoneScreen() {
                 ToggleRow("Calls only (do not disturb)", s.phoneCallsOnly) { v -> repo.prefs.update { it.copy(phoneCallsOnly = v) } }
             }
 
+            AccessPanel(Modifier.fillMaxWidth())
+
             Panel(Modifier.fillMaxWidth(), padding = 16.dp, spacing = 8.dp) {
                 BoardLabel("SET UP")
                 Text("Android phone", fontWeight = FontWeight.SemiBold)

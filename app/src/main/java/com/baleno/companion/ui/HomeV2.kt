@@ -180,6 +180,7 @@ private fun NowPlayingCard(modifier: Modifier, onOpen: () -> Unit) {
                 )
                 Text(music.track?.artist?.takeIf { it.isNotBlank() } ?: "Tap for music", color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 music.track?.let { TrackProgress(it) }
+                VolumeRow(music.am, music.now)
             }
             Spacer(Modifier.width(12.dp))
             ControlButton(Icons.Filled.SkipPrevious) { previous(context) }

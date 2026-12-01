@@ -8,7 +8,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -151,7 +156,18 @@ fun AppRoot() {
 @Composable
 private fun AppContent(settings: com.baleno.companion.data.Settings) {
     val live by Live.status.collectAsState()
-    var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    // Dock destinations are pages: swipe left/right between them (except on the Map, which pans).
+    val dockTabs = remember { Tab.entries.filter { it.inDock } }
+    val pager = rememberPagerState { dockTabs.size }
+    val scope = rememberCoroutineScope()
+    var showApps by rememberSaveable { mutableStateOf(false) }
+    val tab = if (showApps) Tab.Apps else dockTabs[pager.currentPage]
+    fun go(t: Tab) {
+        if (t == Tab.Apps) { showApps = true; return }
+        showApps = false
+        val i = dockTabs.indexOf(t)
+        if (i >= 0 && i != pager.currentPage) scope.launch { pager.animateScrollToPage(i) }
+    }
     var showWelcome by remember {
         val show = !Welcome.shownThisProcess && settings.welcomeAnimation
         Welcome.shownThisProcess = true
@@ -159,7 +175,7 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
     }
     val replay by Welcome.replay.collectAsState()
     LaunchedEffect(replay) { if (replay > 0) showWelcome = true }
-    BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
+    BackHandler(enabled = tab != Tab.Home) { go(Tab.Home) }
     val driving = rememberDrivingMode(live, settings.drivingMode)
 
     // Goodbye card: a minute parked at the end of a real drive (> 1 km); hides when you move off.
@@ -172,7 +188,7 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
         if (parked) { kotlinx.coroutines.delay(60_000); showGoodbye = true }
     }
     val homeRequests by HomeNav.requests.collectAsState()
-    LaunchedEffect(homeRequests) { if (homeRequests > 0) tab = Tab.Home }
+    LaunchedEffect(homeRequests) { if (homeRequests > 0) go(Tab.Home) }
 
     Box(Modifier.fillMaxSize()) {
         // Ambient light: red when speeding; amber after brisk driving; calm blue when cruising.
@@ -193,33 +209,54 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
         AmbientBackground(ambient, pulse = musicActive)
 
         Column(Modifier.fillMaxSize()) {
-            AnimatedContent(
-                targetState = tab,
-                transitionSpec = {
-                    (fadeIn(tween(280)) + scaleIn(tween(320), initialScale = 0.985f)) togetherWith fadeOut(tween(150))
-                },
-                label = "tab",
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp),
-            ) { t ->
-                when (t) {
-                    Tab.Home -> if (driving) {
-                        if (settings.drivingView == "buttons") DrivingHome() else CockpitHome()
-                    } else {
-                        HomeV2(onOpen = { tab = it })
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                HorizontalPager(
+                    state = pager,
+                    modifier = Modifier.fillMaxSize(),
+                    userScrollEnabled = !showApps && dockTabs[pager.currentPage] != Tab.Map,
+                    key = { dockTabs[it].name },
+                ) { page ->
+                    // Neighbouring pages fade and shrink slightly while you swipe.
+                    val offset = ((pager.currentPage - page) + pager.currentPageOffsetFraction).let { kotlin.math.abs(it) }.coerceIn(0f, 1f)
+                    Box(
+                        Modifier.fillMaxSize()
+                            .graphicsLayer {
+                                alpha = 1f - 0.45f * offset
+                                val s = 1f - 0.05f * offset
+                                scaleX = s; scaleY = s
+                            }
+                            .padding(start = 18.dp, end = 18.dp, top = 16.dp),
+                    ) {
+                        when (dockTabs[page]) {
+                            Tab.Home -> if (driving) {
+                                if (settings.drivingView == "buttons") DrivingHome() else CockpitHome()
+                            } else {
+                                HomeV2(onOpen = { go(it) })
+                            }
+                            Tab.Map -> MapScreen()
+                            Tab.Media -> MusicScreen()
+                            Tab.Phone -> PhoneScreen()
+                            Tab.Car -> CarHub()
+                            Tab.Settings -> SettingsScreen()
+                            Tab.Apps -> AppsScreen()
+                        }
                     }
-                    Tab.Map -> MapScreen()
-                    Tab.Media -> MusicScreen()
-                    Tab.Phone -> PhoneScreen()
-                    Tab.Car -> CarHub()
-                    Tab.Settings -> SettingsScreen()
-                    Tab.Apps -> AppsScreen()
+                }
+                AnimatedVisibility(
+                    visible = showApps,
+                    enter = fadeIn(tween(250)) + scaleIn(tween(300), initialScale = 0.96f),
+                    exit = fadeOut(tween(180)),
+                ) {
+                    Box(Modifier.fillMaxSize().background(LocalPalette.current.bg).padding(start = 18.dp, end = 18.dp, top = 16.dp)) {
+                        AppsScreen()
+                    }
                 }
             }
-            Dock(tab) { tab = it }
+            Dock(tab) { go(it) }
         }
 
         // Phone notifications slide in from the top on every screen.
-        NotificationToast(Modifier.align(Alignment.TopCenter).padding(top = 12.dp), driving = driving) { tab = Tab.Phone }
+        NotificationToast(Modifier.align(Alignment.TopCenter).padding(top = 12.dp), driving = driving) { go(Tab.Phone) }
 
         if (showGoodbye && !showWelcome) GoodbyeOverlay { dismissedTrip = live.tripId; showGoodbye = false }
 

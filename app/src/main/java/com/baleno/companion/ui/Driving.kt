@@ -131,6 +131,8 @@ fun DrivingHome() {
                     BigRound(if (music.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, 112.dp, filled = true) { playPause(context) }
                     BigRound(Icons.Filled.SkipNext, 84.dp) { next(context) }
                 }
+                Spacer(Modifier.weight(0.4f))
+                VolumeRow(music.am, music.now)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 BigButton("Home", Icons.Filled.Home, Modifier.weight(1f)) { navigateTo(context, settings.homeAddress, "Home") }
