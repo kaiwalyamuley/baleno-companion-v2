@@ -217,6 +217,7 @@ class LinkService : Service() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (Link.prefs(context).getString("device", null) != null) LinkService.start(context)
+        val p = Link.prefs(context)
+        if (p.getString("device", null) != null && !p.getBoolean("paused", false)) LinkService.start(context)
     }
 }

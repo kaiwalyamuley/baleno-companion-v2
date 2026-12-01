@@ -96,11 +96,36 @@ private fun Screen() {
         Text("Baleno Phone Link", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
         Text("Shows your phone's notifications on the car screen, over the Bluetooth link you already use for calls and music.", color = Muted)
 
+        var paused by remember { mutableStateOf(prefs.getBoolean("paused", false)) }
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(12.dp).clip(CircleShape).background(if (connected) Good else Muted))
                 Spacer(Modifier.width(10.dp))
-                Text(state, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                Text(if (paused) "Disconnected" else state, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            }
+            if (device != null) {
+                if (!paused) {
+                    ActionButton("Disconnect") {
+                        paused = true
+                        prefs.edit().putBoolean("paused", true).apply()
+                        context.startService(Intent(context, LinkService::class.java).setAction(LinkService.ACTION_STOP))
+                    }
+                } else {
+                    ActionButton("Connect") {
+                        paused = false
+                        prefs.edit().putBoolean("paused", false).apply()
+                        LinkService.start(context)
+                    }
+                }
+                Text(
+                    "Forget this car", color = Accent, fontSize = 14.sp,
+                    modifier = Modifier.clickable {
+                        context.startService(Intent(context, LinkService::class.java).setAction(LinkService.ACTION_STOP))
+                        prefs.edit().remove("device").putBoolean("paused", false).apply()
+                        device = null
+                        paused = false
+                    }.padding(vertical = 4.dp),
+                )
             }
         }
 
@@ -141,7 +166,7 @@ private fun Screen() {
                         .background(if (selected) Accent.copy(alpha = 0.18f) else Color(0x14FFFFFF))
                         .clickable {
                             device = addr
-                            prefs.edit().putString("device", addr).apply()
+                            prefs.edit().putString("device", addr).putBoolean("paused", false).apply()
                             LinkService.start(context)
                         }
                         .padding(14.dp),
@@ -197,7 +222,7 @@ private fun Screen() {
 
     // Keep the link running whenever a car is chosen.
     androidx.compose.runtime.LaunchedEffect(device, btGranted) {
-        if (device != null && btGranted) LinkService.start(context)
+        if (device != null && btGranted && !prefs.getBoolean("paused", false)) LinkService.start(context)
     }
 }
 

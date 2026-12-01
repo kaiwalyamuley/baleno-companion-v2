@@ -121,6 +121,8 @@ data class Settings(
     val autoMusicVolume: Double = 0.3,
     /** Interface size: "auto" (fills the screen, e.g. a 9-inch unit) or "compact" (90%). */
     val uiScale: String = "auto",
+    /** Welcome sound + animation when driving off after 30+ minutes parked (units that never sleep). */
+    val welcomeOnDrive: Boolean = true,
 )
 
 /** v2 has no drive modes: speed volume is simply your setting. */
@@ -222,6 +224,7 @@ class Prefs(context: Context) {
             autoMusic = sp.getBoolean("autoMusic", d.autoMusic),
             autoMusicVolume = sp.getDouble("autoMusicVolume", d.autoMusicVolume),
             uiScale = sp.getString("uiScale", d.uiScale) ?: d.uiScale,
+            welcomeOnDrive = sp.getBoolean("welcomeOnDrive", d.welcomeOnDrive),
         )
     }
 
@@ -295,6 +298,7 @@ class Prefs(context: Context) {
             .putBoolean("autoMusic", s.autoMusic)
             .putString("autoMusicVolume", s.autoMusicVolume.toString())
             .putString("uiScale", s.uiScale)
+            .putBoolean("welcomeOnDrive", s.welcomeOnDrive)
             .apply()
     }
 

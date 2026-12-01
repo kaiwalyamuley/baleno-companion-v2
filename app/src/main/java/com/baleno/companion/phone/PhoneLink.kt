@@ -249,4 +249,12 @@ object PhoneLink {
         runCatching { socket?.close() }
         state.value = LinkState.OFF
     }
+
+    /** Disconnect button: drops the phone and stops listening; its notifications are cleared. */
+    fun disconnect() {
+        stop()
+        status.value = null
+        notifications.update { list -> list.filter { it.source != "android" } }
+        nextEvent.value = null
+    }
 }

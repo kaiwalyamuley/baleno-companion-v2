@@ -185,6 +185,11 @@ fun SettingsScreen() {
                 SwitchRow("Welcome animation on start", s.welcomeAnimation) { v -> repo.prefs.update { it.copy(welcomeAnimation = v) } }
                 SwitchRow("Welcome chime on ignition", s.welcomeSound) { v -> repo.prefs.update { it.copy(welcomeSound = v) } }
                 SwitchRow("Spoken greeting on ignition", s.welcomeVoice) { v -> repo.prefs.update { it.copy(welcomeVoice = v) } }
+                SwitchRow("Welcome when driving off after 30+ min parked", s.welcomeOnDrive) { v -> repo.prefs.update { it.copy(welcomeOnDrive = v) } }
+                Text(
+                    "For head units that stay on when the ignition is off (no sleep). The welcome plays as you start the first drive after a long stop.",
+                    style = MaterialTheme.typography.labelMedium, color = Muted,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { Welcome.replay.value++ }) { Text("Play animation") }
                     OutlinedButton(onClick = { WelcomeAudio.play(context, test = true) }) { Text("Test sound") }

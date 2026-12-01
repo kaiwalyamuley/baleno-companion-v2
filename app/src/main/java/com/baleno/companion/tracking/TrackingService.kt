@@ -134,13 +134,39 @@ class TrackingService : Service(), TripTracker.Alerts {
                 Intent.ACTION_SCREEN_ON -> {
                     val off = screenOffAt
                     screenOffAt = 0L
-                    if (off > 0 && SystemClock.elapsedRealtime() - off >= WAKE_MIN_OFF_MS) {
-                        WelcomeAudio.play(this@TrackingService)
-                        if (BalenoApp.repo.prefs.current.welcomeAnimation) Welcome.replay.value++
-                    }
+                    if (off > 0 && SystemClock.elapsedRealtime() - off >= WAKE_MIN_OFF_MS) welcome("screen on")
+                }
+                // Some head units report ignition as external power connected / disconnected.
+                Intent.ACTION_POWER_DISCONNECTED -> powerOffAt = SystemClock.elapsedRealtime()
+                Intent.ACTION_POWER_CONNECTED -> {
+                    val off = powerOffAt
+                    powerOffAt = 0L
+                    if (off > 0 && SystemClock.elapsedRealtime() - off >= WAKE_MIN_OFF_MS) welcome("power")
                 }
             }
         }
+    }
+
+    private var powerOffAt = 0L
+
+    /** Ignition (ACC) broadcasts sent by several head-unit makers' system software. */
+    private val accReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val action = intent.action.orEmpty()
+            val on = action.endsWith("ACCON", true) || action.endsWith("ACC_ON", true) ||
+                (action == "com.microntek.bootcheck" && intent.getStringExtra("class")?.contains("on", true) == true)
+            if (on) welcome("acc")
+        }
+    }
+
+    /** Plays the welcome sound + animation, at most once every 10 minutes. */
+    private fun welcome(reason: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastWelcomeAt < 10 * 60_000L && lastWelcomeAt != 0L) return
+        lastWelcomeAt = now
+        Log.i(TAG, "Welcome ($reason)")
+        WelcomeAudio.play(this@TrackingService)
+        if (BalenoApp.repo.prefs.current.welcomeAnimation) Welcome.replay.value++
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -186,6 +212,7 @@ class TrackingService : Service(), TripTracker.Alerts {
         // Ignition = head unit just booted (cold start) …
         if (!welcomedThisProcess && SystemClock.elapsedRealtime() < BOOT_WINDOW_MS) {
             welcomedThisProcess = true
+            lastWelcomeAt = SystemClock.elapsedRealtime()
             WelcomeAudio.play(this)
         }
         // … or woke from sleep (many units suspend on ACC off instead of shutting down).
@@ -194,9 +221,40 @@ class TrackingService : Service(), TripTracker.Alerts {
             IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_POWER_CONNECTED)
+                addAction(Intent.ACTION_POWER_DISCONNECTED)
             },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        runCatching {
+            ContextCompat.registerReceiver(
+                this, accReceiver,
+                IntentFilter().apply {
+                    listOf(
+                        "com.fyt.boot.ACCON", "android.intent.action.ACC_ON", "com.ts.main.ACC_ON",
+                        "com.microntek.bootcheck", "com.cayboy.action.ACC_ON", "com.nwd.action.ACC_ON",
+                    ).forEach { addAction(it) }
+                },
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        }
+
+        // Head units that never sleep: welcome when you start driving after a long stop.
+        scope.launch {
+            var lastTrip: Long? = null
+            var tripEndedAt = SystemClock.elapsedRealtime()
+            Live.status.collect { st ->
+                val trip = st.tripId
+                if (trip != null && trip != lastTrip) {
+                    val parkedFor = SystemClock.elapsedRealtime() - tripEndedAt
+                    if (BalenoApp.repo.prefs.current.welcomeOnDrive && parkedFor >= 30 * 60_000L) {
+                        withContext(Dispatchers.Main) { welcome("drive after long stop") }
+                    }
+                }
+                if (trip == null && lastTrip != null) tripEndedAt = SystemClock.elapsedRealtime()
+                lastTrip = trip
+            }
+        }
 
         // v2: phone notifications over Bluetooth (Android companion app and iPhone ANCS).
         val prefs = BalenoApp.repo.prefs.current
@@ -318,6 +376,7 @@ class TrackingService : Service(), TripTracker.Alerts {
 
     override fun onDestroy() {
         if (running) runCatching { unregisterReceiver(screenReceiver) }
+        if (running) runCatching { unregisterReceiver(accReceiver) }
         locationManager?.let {
             it.removeUpdates(listener)
             unregisterGnss(it)
@@ -356,6 +415,7 @@ class TrackingService : Service(), TripTracker.Alerts {
         private const val BOOT_WINDOW_MS = 10 * 60_000L      // started within 10 min of boot
         private const val WAKE_MIN_OFF_MS = 2 * 60_000L      // screen was off at least 2 min
         @Volatile private var welcomedThisProcess = false
+        @Volatile private var lastWelcomeAt = 0L
 
         fun start(context: Context) = send(context, null)
 

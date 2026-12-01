@@ -105,6 +105,19 @@ fun PhoneScreen() {
                         )
                     }
                 }
+                // Disconnect / connect the phone (stays disconnected until you tap Connect).
+                if (s.phoneLink) {
+                    PillButton(if (phone != null) "Disconnect phone" else "Stop listening for phone", modifier = Modifier.fillMaxWidth()) {
+                        repo.prefs.update { it.copy(phoneLink = false) }
+                        PhoneLink.disconnect()
+                        Toast.makeText(context, "Phone disconnected", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    PillButton("Connect phone", primary = true, modifier = Modifier.fillMaxWidth()) {
+                        repo.prefs.update { it.copy(phoneLink = true) }
+                        PhoneLink.start(context)
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatTile(phone?.battery?.let { "$it%" } ?: "—", if (phone?.charging == true) "charging" else "battery", Modifier.weight(1f))
                     StatTile(phone?.network ?: "—", "signal", Modifier.weight(1f))

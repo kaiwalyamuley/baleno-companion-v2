@@ -380,6 +380,7 @@ private fun playFromSearch(context: Context, app: MusicApp, query: String, comeB
                     return@launch
                 }
             }
+            Toast.makeText(appCtx, "Couldn't find the exact song (network?). Opening YouTube Music search.", Toast.LENGTH_LONG).show()
             openAndPlay(appCtx, app, query, comeBack, handler, am)
         }
         return
