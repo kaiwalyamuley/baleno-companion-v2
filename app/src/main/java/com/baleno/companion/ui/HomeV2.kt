@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -168,30 +169,59 @@ private fun MiniTile(value: String, label: String, modifier: Modifier) {
 private fun NowPlayingCard(modifier: Modifier, onOpen: () -> Unit) {
     val context = LocalContext.current
     val music = rememberMusicUi()
-    Panel(modifier, padding = 16.dp) {
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.pressable(onOpen)) { ArtBox(music.track?.art, music.playing, Modifier.size(140.dp)) }
-            Spacer(Modifier.width(18.dp))
-            Column(Modifier.weight(1f).pressable(onOpen), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BoardLabel((music.track?.appName ?: "Music").uppercase())
-                    if (music.playing) { Spacer(Modifier.width(10.dp)); Equalizer(true) }
-                }
-                Text(
-                    music.track?.title ?: if (music.playing) "Playing" else "Nothing playing",
-                    fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+    val art = music.track?.art
+    val p = LocalPalette.current
+    Panel(modifier, padding = 0.dp) {
+        Box(Modifier.fillMaxSize()) {
+            // The album art softly tints the whole card (premium "ambient art" look).
+            if (art != null) {
+                androidx.compose.foundation.Image(
+                    art, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    alpha = if (p.dark) 0.22f else 0.14f, modifier = Modifier.fillMaxSize(),
                 )
-                Text(music.track?.artist?.takeIf { it.isNotBlank() } ?: "Tap for music", color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                music.track?.let { TrackProgress(it) }
-                VolumeRow(music.am, music.now)
+                Box(
+                    Modifier.fillMaxSize().background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(p.bg.copy(alpha = 0.35f), p.bg.copy(alpha = 0.85f)))
+                    )
+                )
             }
-            Spacer(Modifier.width(12.dp))
-            ControlButton(Icons.Filled.SkipPrevious) { previous(context) }
-            Spacer(Modifier.width(8.dp))
-            ControlButton(if (music.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, big = true) { playPause(context) }
-            Spacer(Modifier.width(8.dp))
-            ControlButton(Icons.Filled.SkipNext) { next(context) }
+            Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Art fills the card's full height.
+                Box(Modifier.fillMaxHeight().aspectRatio(1f).pressable(onOpen)) {
+                    ArtBox(art, music.playing, Modifier.fillMaxSize())
+                }
+                Spacer(Modifier.width(18.dp))
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.pressable(onOpen), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            BoardLabel((music.track?.appName ?: "Music").uppercase())
+                            if (music.playing) { Spacer(Modifier.width(10.dp)); Equalizer(true) }
+                        }
+                        Text(
+                            music.track?.title ?: if (music.playing) "Playing" else "Nothing playing",
+                            fontSize = 26.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                        )
+                        Text(
+                            music.track?.artist?.takeIf { it.isNotBlank() } ?: "Tap to choose music",
+                            color = Muted, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    val t = music.track
+                    if (t != null && t.durationMs > 0 && t.positionMs >= 0) TrackProgress(t)
+                    else Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(p.track))
+                    // Controls and volume share the bottom line.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ControlButton(Icons.Filled.SkipPrevious) { previous(context) }
+                        Spacer(Modifier.width(8.dp))
+                        ControlButton(if (music.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, big = true) { playPause(context) }
+                        Spacer(Modifier.width(8.dp))
+                        ControlButton(Icons.Filled.SkipNext) { next(context) }
+                        Spacer(Modifier.width(14.dp))
+                        Box(Modifier.weight(1f)) { VolumeRow(music.am, music.now) }
+                    }
+                }
+            }
         }
     }
 }
