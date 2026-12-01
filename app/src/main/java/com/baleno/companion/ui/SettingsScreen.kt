@@ -418,7 +418,8 @@ fun SettingsScreen() {
                     },
                     enabled = testStatus == null,
                 ) { Text(if (testStatus == null) "Test speed volume (play music first)" else "Testing…") }
-                testStatus?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Accent) }, s.roadAlerts) { v -> repo.prefs.update { it.copy(roadAlerts = v) } }
+                testStatus?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Accent) }
+                SwitchRow("Speed camera & speed breaker alerts", s.roadAlerts) { v -> repo.prefs.update { it.copy(roadAlerts = v) } }
                 SwitchRow("Tone on harsh braking / acceleration", s.harshAlerts) { v -> repo.prefs.update { it.copy(harshAlerts = v) } }
                 SwitchRow("Driving mode (big buttons above 20 km/h)", s.drivingMode) { v -> repo.prefs.update { it.copy(drivingMode = v) } }
                 SwitchRow("Weather on Home", s.weather) { v -> repo.prefs.update { it.copy(weather = v) } }
