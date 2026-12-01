@@ -360,6 +360,8 @@ fun SettingsScreen() {
             Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            AboutPanel(Modifier.fillMaxWidth())
+
             Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
                 SectionTitle("GPS")
                 GpsDiagnostics()

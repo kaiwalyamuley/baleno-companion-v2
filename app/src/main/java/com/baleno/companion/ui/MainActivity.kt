@@ -327,6 +327,21 @@ private fun Dock(current: Tab, onSelect: (Tab) -> Unit) {
     val p = LocalPalette.current
     val unread = PhoneLink.notifications.collectAsState().value.size
     Box(Modifier.fillMaxWidth().height(78.dp), contentAlignment = Alignment.Center) {
+        // Dashboard footer (Home only), on either side of the dock.
+        if (current == Tab.Home) {
+            androidx.compose.material3.Text(
+                "Built & Designed by Kaiwalya",
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                color = p.muted.copy(alpha = 0.8f),
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 22.dp),
+            )
+            androidx.compose.material3.Text(
+                "v" + com.baleno.companion.BuildConfig.VERSION_NAME,
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                color = p.muted.copy(alpha = 0.8f),
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 22.dp),
+            )
+        }
         Row(
             Modifier.clip(RoundedCornerShape(24.dp))
                 .background(if (p.dark) Color(0xE6141820) else Color(0xE6FFFFFF))
