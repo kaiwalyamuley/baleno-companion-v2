@@ -63,6 +63,9 @@ fun AccessPanel(modifier: Modifier = Modifier) {
             ok = access || !BuildConfig.MEDIA_ACCESS,
         )
         if (Build.VERSION.SDK_INT >= 29) StatusLine("Location all the time", if (background) "Granted" else "Missing", background)
+        val canReturn = remember(tick) { canReturnFromBackground(context) }
+        StatusLine("Return to dashboard after music", if (canReturn) "Allowed" else "Not allowed", canReturn)
+        if (!canReturn) ReturnPermissionButton(Modifier.fillMaxWidth())
 
         if (BuildConfig.MEDIA_ACCESS) {
             PillButton(if (access) "Notification access settings" else "Allow notification access", primary = !access, modifier = Modifier.fillMaxWidth()) {
@@ -99,6 +102,36 @@ private fun StatusLine(label: String, value: String, ok: Boolean) {
         Spacer(Modifier.width(10.dp))
         Text(label, modifier = Modifier.weight(1f))
         Text(value, color = if (ok) Good else Warn, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/**
+ * Opens Android's "Display over other apps" page for Baleno. With it, Baleno can always come back
+ * to the dashboard after starting a song in YouTube Music or Spotify.
+ */
+@Composable
+fun ReturnPermissionButton(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    PillButton("Allow returning to dashboard", primary = true, modifier = modifier) {
+        val specific = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+        runCatching { context.startActivity(specific.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure {
+            openSystem(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+        }
+        Toast.makeText(context, "Turn on \"Allow display over other apps\" for Baleno Companion, then press Back", Toast.LENGTH_LONG).show()
+    }
+}
+
+/** Shown on the Media tab when Baleno can't come back by itself after starting a song. */
+@Composable
+fun ReturnPermissionHint(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val tick by rememberNow(3_000)
+    val musicReturn = com.baleno.companion.BalenoApp.repo.settings.collectAsState().value.musicReturn
+    val ok = remember(tick) { canReturnFromBackground(context) }
+    if (!musicReturn || ok) return
+    Panel(modifier, padding = 14.dp, spacing = 8.dp) {
+        Text("To come back here after a song starts, allow Baleno to \"display over other apps\".", style = MaterialTheme.typography.labelLarge)
+        ReturnPermissionButton(Modifier.fillMaxWidth())
     }
 }
 

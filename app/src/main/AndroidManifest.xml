@@ -31,6 +31,9 @@
     <!-- Voice assistant: microphone, and "call Mom" through the head unit's Bluetooth phone. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Lets Baleno come back to the dashboard after starting a song in YouTube Music / Spotify
+         (Android 10+ blocks background apps from returning to the front otherwise). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 

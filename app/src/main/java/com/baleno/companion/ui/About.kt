@@ -39,6 +39,7 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
+    "Comes back to the dashboard as soon as the song starts",
     "Song lookup is much faster (YouTube Music song search, 8 s limit)",
     "Welcome also plays when driving off after 30+ min parked",
     "Disconnect / Connect phone buttons (car and Phone Link app)",

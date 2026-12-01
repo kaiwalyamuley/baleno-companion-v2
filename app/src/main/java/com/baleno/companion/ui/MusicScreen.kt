@@ -169,6 +169,7 @@ fun MusicScreen() {
             Modifier.weight(1.15f).fillMaxHeight().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            ReturnPermissionHint(Modifier.fillMaxWidth())
             if (settings.lyrics) LyricsPanel(ui.track, Modifier.fillMaxWidth())
             Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
                 BoardLabel("SEARCH & PLAY")
@@ -421,20 +422,35 @@ private fun openAndPlay(context: Context, app: MusicApp, query: String, comeBack
 }
 
 /**
- * Comes back to the dashboard only once music is actually playing (checks at 4, 7 and 10 s), so if
- * the app only shows results you stay there to tap a song.
+ * Comes back to the dashboard as soon as music is actually playing (checked every ½ s for up to
+ * 20 s), so if the app only shows results you stay there to tap a song.
+ *
+ * Android 10+ only lets a background app bring itself to the front within a few seconds of opening
+ * another app, or always when it may "display over other apps"; returning quickly keeps us inside
+ * that window, and the permission (Settings → Music) makes it reliable.
  */
 private fun returnWhenPlaying(context: Context, handler: Handler, am: android.media.AudioManager) {
+    val started = android.os.SystemClock.elapsedRealtime()
     fun back() = runCatching {
-        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        context.startActivity(
+            Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        )
     }
-    handler.postDelayed({
-        if (am.isMusicActive) back()
-        else handler.postDelayed({
-            if (am.isMusicActive) back() else handler.postDelayed({ if (am.isMusicActive) back() }, 3_000)
-        }, 3_000)
-    }, 4_000)
+    val check = object : Runnable {
+        override fun run() {
+            when {
+                am.isMusicActive -> handler.postDelayed({ back() }, 600)   // a moment for the song to settle
+                android.os.SystemClock.elapsedRealtime() - started < 20_000 -> handler.postDelayed(this, 500)
+            }
+        }
+    }
+    handler.postDelayed(check, 1_000)
 }
+
+/** True when Baleno may bring itself back to the front from the background ("Display over other apps"). */
+internal fun canReturnFromBackground(context: Context): Boolean =
+    android.os.Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(context)
 
 /** Starts music hands-free in your default app: resume via the media session, else open it and play. */
 internal fun startDefaultMusic(context: Context) {
