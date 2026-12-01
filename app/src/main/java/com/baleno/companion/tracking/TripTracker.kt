@@ -195,9 +195,11 @@ class TripTracker(
                     if (accel <= -HARSH_BRAKE_MS2 * factor) {
                         t = t.copy(harshBrakes = t.harshBrakes + 1); lastHarshWall = wall
                         if (harshOn) alerts.harsh(braking = true)
+                        recordEvent(t.id, loc, "brake", wall)
                     } else if (accel >= HARSH_ACCEL_MS2 * factor) {
                         t = t.copy(harshAccels = t.harshAccels + 1); lastHarshWall = wall
                         if (harshOn) alerts.harsh(braking = false)
+                        recordEvent(t.id, loc, "accel", wall)
                     }
                 }
             }
@@ -313,6 +315,11 @@ class TripTracker(
         if (done.distanceM < MIN_TRIP_M) repo.db.trips().delete(done.id) else repo.db.trips().update(done)
         flushMeters()
         lastFix?.let { saveParking(it.latitude, it.longitude) }
+    }
+
+    /** Harsh brake/accel location for the trip replay map. */
+    private suspend fun recordEvent(tripId: Long, loc: Location, type: String, wall: Long) {
+        runCatching { repo.db.events().insert(com.baleno.companion.data.TripEvent(tripId = tripId, time = wall, lat = loc.latitude, lon = loc.longitude, type = type)) }
     }
 
     /** Remember where the car stopped, for the "Where I parked" card. */

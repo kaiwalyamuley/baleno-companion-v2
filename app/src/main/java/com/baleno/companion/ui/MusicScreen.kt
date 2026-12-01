@@ -320,6 +320,15 @@ private fun findMusicApps(context: Context): List<MusicApp> {
         }
 }
 
+/** For the voice assistant: play [query] in your preferred music app. Returns the app's name, or null. */
+internal fun voicePlay(context: Context, query: String): String? {
+    val s = com.baleno.companion.BalenoApp.repo.prefs.current
+    val apps = findMusicApps(context)
+    val app = apps.firstOrNull { it.pkg == s.musicApp } ?: apps.firstOrNull() ?: return null
+    playFromSearch(context, app, query, s.musicReturn)
+    return app.label
+}
+
 /**
  * Asks the app to find and play [query] (Android's "play from search", as used by Google
  * Assistant). Optionally brings the dashboard back once playback has started.

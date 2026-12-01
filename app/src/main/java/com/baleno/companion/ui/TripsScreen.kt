@@ -149,8 +149,10 @@ private fun TripRow(trip: Trip, selected: Boolean, now: Long, cost: Double, onCl
 @Composable
 private fun TripDetail(trip: Trip, kmpl: Double, price: Double, now: Long, onDelete: () -> Unit) {
     var points by remember(trip.id) { mutableStateOf<List<TrackPoint>>(emptyList()) }
+    var events by remember(trip.id) { mutableStateOf<List<com.baleno.companion.data.TripEvent>>(emptyList()) }
     LaunchedEffect(trip.id, trip.endTime, trip.distanceM.roundToInt() / 200) {
         points = BalenoApp.repo.trackPoints(trip.id)
+        events = runCatching { BalenoApp.repo.db.events().forTrip(trip.id) }.getOrDefault(emptyList())
     }
     val litres = trip.distanceKm / kmpl
     Panel(Modifier.fillMaxSize()) {
@@ -178,11 +180,8 @@ private fun TripDetail(trip: Trip, kmpl: Double, price: Double, now: Long, onDel
             Stat("Est. fuel", "${Fmt.num(litres)} L", Modifier.weight(1f))
             Stat("Est. cost", Fmt.money(litres * price), Modifier.weight(1f))
         }
-        TrackCanvas(
-            points,
-            MaterialTheme.colorScheme.primary,
-            Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp),
-        )
+        // Live trip replay on the map (speed colours, harsh events, smoothest km, play button).
+        TripReplayMap(points, events, Modifier.fillMaxWidth().weight(1f).padding(top = 10.dp))
     }
 }
 

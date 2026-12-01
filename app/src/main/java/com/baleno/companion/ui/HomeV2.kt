@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -107,6 +108,11 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
             }
             Spacer(Modifier.width(14.dp))
             Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Accent.copy(alpha = 0.18f)).pressable { Voice.start() },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Mic, contentDescription = "Voice assistant", tint = Accent, modifier = Modifier.size(22.dp)) }
+            Spacer(Modifier.width(8.dp))
+            Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(LocalPalette.current.chip).pressable { onOpen(Tab.Apps) },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Filled.Apps, contentDescription = "All apps", tint = LocalPalette.current.text, modifier = Modifier.size(22.dp)) }
@@ -141,10 +147,8 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
 
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 NowPlayingCard(Modifier.fillMaxWidth().weight(1.15f).entrance(1)) { onOpen(Tab.Media) }
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    NavigateCard(Modifier.weight(1f).fillMaxHeight().entrance(2)) { onOpen(Tab.Map) }
-                    PhoneCard(Modifier.weight(1f).fillMaxHeight().entrance(3)) { onOpen(Tab.Phone) }
-                }
+                // Live widgets: swipe sideways for weather, events, battery, fuel, timer, health, commute.
+                WidgetsRow(Modifier.fillMaxWidth().weight(1f).entrance(2), onOpen)
             }
         }
     }
@@ -193,7 +197,7 @@ private fun NowPlayingCard(modifier: Modifier, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun NavigateCard(modifier: Modifier, onOpenMap: () -> Unit) {
+internal fun NavigateCard(modifier: Modifier, onOpenMap: () -> Unit) {
     val context = LocalContext.current
     val repo = BalenoApp.repo
     val settings by repo.settings.collectAsState()
@@ -224,7 +228,7 @@ private fun NavigateCard(modifier: Modifier, onOpenMap: () -> Unit) {
 }
 
 @Composable
-private fun PhoneCard(modifier: Modifier, onOpen: () -> Unit) {
+internal fun PhoneCard(modifier: Modifier, onOpen: () -> Unit) {
     val notifs by PhoneLink.notifications.collectAsState()
     val state by PhoneLink.state.collectAsState()
     Panel(modifier.pressable(onOpen), padding = 16.dp, spacing = 10.dp) {

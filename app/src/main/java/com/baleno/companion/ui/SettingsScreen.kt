@@ -182,6 +182,51 @@ fun SettingsScreen() {
             }
 
             Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
+                SectionTitle("Drivers & voice")
+                val profiles = com.baleno.companion.util.Profiles.list(s)
+                Text("Driver profiles", color = Muted, style = MaterialTheme.typography.labelLarge)
+                if (profiles.isEmpty()) {
+                    Text("Add a profile to save this setup (home and work, music app, volume, theme) under a name.", style = MaterialTheme.typography.labelMedium, color = Muted)
+                }
+                profiles.forEach { pr ->
+                    val active = pr.name == s.activeProfile
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(pr.name + if (active) "  ·  driving now" else "", modifier = Modifier.weight(1f), color = if (active) Accent else LocalPalette.current.text)
+                        if (!active) OutlinedButton(onClick = { com.baleno.companion.util.Profiles.switchTo(context, repo.prefs, pr.name) }) { Text("Switch") }
+                        androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                        OutlinedButton(onClick = { com.baleno.companion.util.Profiles.remove(repo.prefs, pr.name) }) { Text("Remove") }
+                    }
+                }
+                var newDriver by remember { mutableStateOf("") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(newDriver, { newDriver = it.take(24) }, label = { Text("New driver name") }, singleLine = true, modifier = Modifier.weight(1f))
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                    Button(onClick = {
+                        com.baleno.companion.util.Profiles.add(context, repo.prefs, newDriver)
+                        newDriver = ""
+                    }, enabled = newDriver.isNotBlank()) { Text("Add") }
+                }
+                SwitchRow("Ask \"Who's driving?\" on start", s.askDriver) { v -> repo.prefs.update { it.copy(askDriver = v) } }
+
+                Text("Voice assistant", color = Muted, style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "Hold Home in the dock (or tap the mic on Home) and say \"navigate home\", \"play Arijit Singh\", \"read my messages\" or \"call Mom\". " +
+                        "Needs the Google app (speech recognition) on the head unit. Calling by name uses Phone Link's contacts.",
+                    style = MaterialTheme.typography.labelMedium, color = Muted,
+                )
+                val askCall = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { Voice.start() }) { Text("Try voice") }
+                    OutlinedButton(onClick = { askCall.launch(android.Manifest.permission.CALL_PHONE) }) { Text("Allow calling by voice") }
+                }
+
+                Text("Ambience", color = Muted, style = MaterialTheme.typography.labelLarge)
+                SwitchRow("Theme follows time & weather", s.moodTheme) { v -> repo.prefs.update { it.copy(moodTheme = v) } }
+                SwitchRow("Screensaver after 2 min parked", s.screensaver) { v -> repo.prefs.update { it.copy(screensaver = v) } }
+                SwitchRow("Message summary when a drive starts", s.driveSummary) { v -> repo.prefs.update { it.copy(driveSummary = v) } }
+            }
+
+            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
                 SectionTitle("Phone Link")
                 val linkState by com.baleno.companion.phone.PhoneLink.state.collectAsState()
                 val ancsState by com.baleno.companion.phone.Ancs.state.collectAsState()

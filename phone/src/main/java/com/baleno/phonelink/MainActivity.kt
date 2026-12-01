@@ -153,6 +153,20 @@ private fun Screen() {
             }
         }
 
+        val extrasGranted = remember(refresh) {
+            listOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALENDAR).all {
+                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        Step(4, "Optional: contacts and calendar", done = extrasGranted) {
+            Text("Lets you say \"call Mom\" in the car and shows your next event on its Home screen.", color = Muted, fontSize = 13.sp)
+            if (!extrasGranted) {
+                ActionButton("Allow") {
+                    askPerms.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALENDAR))
+                }
+            }
+        }
+
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

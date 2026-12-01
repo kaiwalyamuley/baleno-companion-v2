@@ -37,6 +37,7 @@ class NotifListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (worthSending(sbn)) Link.send(JSONObject().put("t", "remove").put("id", sbn.key))
         replies.remove(sbn.key)
+        actions.remove(sbn.key)
     }
 
     private fun worthSending(sbn: StatusBarNotification): Boolean {
@@ -59,7 +60,19 @@ class NotifListener : NotificationListenerService() {
         if (title.isBlank() && text.isBlank()) return null
         val replyAction = n.actions?.firstOrNull { a -> a.remoteInputs?.any { it.allowFreeFormInput } == true }
         if (replyAction != null) replies[sbn.key] = replyAction
+        // Plain buttons (Answer, Decline, Call back, Mark as read…) the car can press.
+        val buttons = n.actions?.filter { it.remoteInputs.isNullOrEmpty() && it.actionIntent != null }?.take(3).orEmpty()
+        if (buttons.isNotEmpty()) actions[sbn.key] = buttons else actions.remove(sbn.key)
+        val cat = when (n.category) {
+            Notification.CATEGORY_CALL -> "call"
+            Notification.CATEGORY_MISSED_CALL -> "missed_call"
+            null -> ""
+            else -> n.category
+        }
         return JSONObject()
+            .put("cat", cat)
+            .put("ongoing", sbn.isOngoing)
+            .put("actions", org.json.JSONArray(buttons.map { it.title?.toString().orEmpty() }))
             .put("t", "post")
             .put("id", sbn.key)
             .put("pkg", sbn.packageName)
@@ -100,6 +113,14 @@ class NotifListener : NotificationListenerService() {
     companion object {
         @Volatile var instance: NotifListener? = null
         private val replies = HashMap<String, Notification.Action>()
+        private val actions = HashMap<String, List<Notification.Action>>()
+
+        /** Presses a notification button (e.g. Answer / Decline on a call) for the car. */
+        fun action(key: String, index: Int) {
+            val l = instance ?: return
+            val a = actions[key]?.getOrNull(index) ?: return
+            runCatching { a.actionIntent.send(l, 0, Intent()) }.onFailure { Log.w("NotifListener", "action failed", it) }
+        }
         private val iconCache = HashMap<String, String>()
 
         /** Sends every current notification (after the car connects). */

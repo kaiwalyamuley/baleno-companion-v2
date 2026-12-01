@@ -28,6 +28,11 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <!-- Sound profiles (system equalizer). -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Voice assistant: microphone, and "call Mom" through the head unit's Bluetooth phone. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -45,6 +50,13 @@
         <!-- Music tab: apps that can "play from search", plus well-known players. -->
         <intent>
             <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+        </intent>
+        <!-- Voice assistant: speech recognition services. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
         <package android:name="com.spotify.music" />
         <package android:name="com.google.android.apps.youtube.music" />

@@ -31,7 +31,18 @@ data class PhoneNotif(
     val canReply: Boolean,
     val icon: ImageBitmap? = null,
     val source: String = "android",
-)
+    /** Android notification category: "call", "missed_call", "msg", "email", "event"… */
+    val category: String = "",
+    /** Titles of the notification's buttons (e.g. "Answer", "Decline", "Call back"). */
+    val actions: List<String> = emptyList(),
+    val ongoing: Boolean = false,
+) {
+    val isIncomingCall: Boolean get() = category == "call" && ongoing
+    val isMissedCall: Boolean get() = category == "missed_call"
+}
+
+/** Next calendar event from the phone. */
+data class CalendarEvent(val title: String, val start: Long, val location: String)
 
 data class PhoneStatus(
     val name: String,
@@ -67,6 +78,8 @@ object PhoneLink {
     val notifications = MutableStateFlow<List<PhoneNotif>>(emptyList())
     /** New notifications only (for the slide-in toast and read-aloud). */
     val incoming = MutableSharedFlow<PhoneNotif>(extraBufferCapacity = 16)
+    val nextEvent = MutableStateFlow<CalendarEvent?>(null)
+    private val lookups = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<Pair<String, String>?>>()
 
     @Volatile private var running = false
     @Volatile private var server: BluetoothServerSocket? = null
@@ -161,10 +174,17 @@ object PhoneLink {
                     time = j.optLong("time", System.currentTimeMillis()),
                     canReply = j.optBoolean("reply", false),
                     icon = icon,
+                    category = j.optString("cat"),
+                    actions = j.optJSONArray("actions")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty(),
+                    ongoing = j.optBoolean("ongoing", false),
                 )
                 post(n, announce = !j.optBoolean("sync", false))
             }
             "remove" -> remove(j.getString("id"))
+            "event" -> nextEvent.value = if (j.has("title")) CalendarEvent(j.getString("title"), j.getLong("start"), j.optString("where")) else null
+            "contact" -> lookups.remove(j.optString("req"))?.complete(
+                j.optString("number").takeIf { it.isNotBlank() }?.let { j.optString("name") to it }
+            )
             "clear" -> notifications.update { list -> list.filter { it.source != "android" } }
         }
     }
@@ -194,6 +214,25 @@ object PhoneLink {
         if (n.source != "android" || !n.canReply || writer == null) return false
         send(JSONObject().put("t", "reply").put("id", n.id).put("text", text))
         return true
+    }
+
+    /** Presses one of the notification's buttons on the phone (Answer, Decline, Call back, Mark as read…). */
+    fun action(n: PhoneNotif, index: Int): Boolean {
+        if (n.source != "android" || writer == null || index !in n.actions.indices) return false
+        send(JSONObject().put("t", "action").put("id", n.id).put("index", index))
+        return true
+    }
+
+    val connected: Boolean get() = writer != null
+
+    /** Asks the phone to find a contact by name. Returns (display name, number), or null. */
+    suspend fun lookupContact(name: String): Pair<String, String>? {
+        if (writer == null) return null
+        val req = System.nanoTime().toString()
+        val deferred = kotlinx.coroutines.CompletableDeferred<Pair<String, String>?>()
+        lookups[req] = deferred
+        send(JSONObject().put("t", "lookup").put("req", req).put("name", name))
+        return kotlinx.coroutines.withTimeoutOrNull(5_000) { deferred.await() }.also { lookups.remove(req) }
     }
 
     private fun send(j: JSONObject) {

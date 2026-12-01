@@ -83,7 +83,7 @@ import java.io.File
 private val INDIA_CENTER = GeoPoint(20.59, 78.96)
 
 /** One-time osmdroid setup: identify the app to OSM's tile servers and cache tiles in app storage. */
-private object Osm {
+internal object Osm {
     @Volatile private var ready = false
 
     fun init(context: Context) {
@@ -135,7 +135,7 @@ private fun arrowBitmap(context: Context, bearing: Float, active: Boolean): Bitm
 }
 
 /** Darkened, slightly blue-tinted tiles for night driving. */
-private val NightTiles = ColorMatrixColorFilter(
+internal val NightTiles = ColorMatrixColorFilter(
     ColorMatrix(
         floatArrayOf(
             -0.75f, 0f, 0f, 0f, 205f,

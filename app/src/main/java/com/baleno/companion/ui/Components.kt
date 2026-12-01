@@ -197,7 +197,7 @@ fun GradientProgress(fraction: Float, brush: Brush, modifier: Modifier = Modifie
  * look pre-blurred, so frosted panels on top pick up their colour. Only the draw phase re-runs.
  */
 @Composable
-fun AmbientBackground(accent: Color, modifier: Modifier = Modifier, pulse: Boolean = false) {
+fun AmbientBackground(accent: Color, modifier: Modifier = Modifier, pulse: Boolean = false, intensity: Float = 1f) {
     val t = rememberInfiniteTransition(label = "ambient")
     // Gentle "breathing" while music plays (ambient mode = music).
     val beat by t.animateFloat(0.75f, 1.35f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse), label = "beat")
@@ -210,7 +210,8 @@ fun AmbientBackground(accent: Color, modifier: Modifier = Modifier, pulse: Boole
         val m = size.minDimension
         fun orb(color: Color, alpha: Float, x: Float, y: Float, r: Float) {
             val center = Offset(size.width * x, size.height * y)
-            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = alpha * palette.glow), Color.Transparent), center = center, radius = r), r, center)
+            val a2 = (alpha * palette.glow * intensity).coerceIn(0f, 1f)
+            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = a2), Color.Transparent), center = center, radius = r), r, center)
         }
         orb(accent, 0.30f * (if (pulse) beat else 1f), 0.10f + 0.25f * a, 0.15f + 0.35f * b, m * 0.85f)
         orb(Accent2, 0.20f, 0.55f + 0.20f * c, 0.05f + 0.25f * a, m * 0.65f)

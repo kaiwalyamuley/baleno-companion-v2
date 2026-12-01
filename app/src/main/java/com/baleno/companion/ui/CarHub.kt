@@ -41,7 +41,7 @@ import com.baleno.companion.util.Fmt
 fun CarHub() {
     var section by rememberSaveable { mutableIntStateOf(0) }
     val settings by BalenoApp.repo.settings.collectAsState()
-    val sections = listOf("Trips", "Fuel", "Service")
+    val sections = listOf("Trips", "Fuel", "Service", "Insights")
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.clip(RoundedCornerShape(16.dp)).background(LocalPalette.current.chip).padding(4.dp)) {
@@ -71,7 +71,11 @@ fun CarHub() {
             when (s) {
                 0 -> TripsScreen()
                 1 -> FuelScreen()
-                else -> MaintenanceScreen()
+                2 -> MaintenanceScreen()
+                else -> Row(Modifier.fillMaxSize(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+                    CarHealthCard(Modifier.weight(1f).fillMaxSize())
+                    CommuteCard(Modifier.weight(1f).fillMaxSize())
+                }
             }
         }
     }

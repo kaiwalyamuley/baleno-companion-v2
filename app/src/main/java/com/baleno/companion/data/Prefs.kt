@@ -86,6 +86,18 @@ data class Settings(
     val phoneCallsOnly: Boolean = false,
     /** Quick reply text. */
     val quickReply: String = "Driving right now, will call you soon.",
+    // ── v2.1 ──
+    /** Dimmed clock screensaver after 2 minutes parked without a touch. */
+    val screensaver: Boolean = true,
+    /** Ambient glow follows time and weather (sunset amber, rain blue, late-night deep black). */
+    val moodTheme: Boolean = true,
+    /** Say "You have 3 unread messages…" when a drive starts. */
+    val driveSummary: Boolean = true,
+    /** Driver profiles as JSON (see util/Profiles) and the active one's name. */
+    val profilesJson: String = "",
+    val activeProfile: String = "",
+    /** Ask "Who's driving?" after the welcome when there are 2+ profiles. */
+    val askDriver: Boolean = true,
 )
 
 /** v2 has no drive modes: speed volume is simply your setting. */
@@ -169,6 +181,12 @@ class Prefs(context: Context) {
             phoneHideText = sp.getBoolean("phoneHideText", d.phoneHideText),
             phoneCallsOnly = sp.getBoolean("phoneCallsOnly", d.phoneCallsOnly),
             quickReply = sp.getString("quickReply", d.quickReply) ?: d.quickReply,
+            screensaver = sp.getBoolean("screensaver", d.screensaver),
+            moodTheme = sp.getBoolean("moodTheme", d.moodTheme),
+            driveSummary = sp.getBoolean("driveSummary", d.driveSummary),
+            profilesJson = sp.getString("profilesJson", d.profilesJson) ?: "",
+            activeProfile = sp.getString("activeProfile", d.activeProfile) ?: "",
+            askDriver = sp.getBoolean("askDriver", d.askDriver),
         )
     }
 
@@ -224,6 +242,12 @@ class Prefs(context: Context) {
             .putBoolean("phoneHideText", s.phoneHideText)
             .putBoolean("phoneCallsOnly", s.phoneCallsOnly)
             .putString("quickReply", s.quickReply)
+            .putBoolean("screensaver", s.screensaver)
+            .putBoolean("moodTheme", s.moodTheme)
+            .putBoolean("driveSummary", s.driveSummary)
+            .putString("profilesJson", s.profilesJson)
+            .putString("activeProfile", s.activeProfile)
+            .putBoolean("askDriver", s.askDriver)
             .apply()
     }
 

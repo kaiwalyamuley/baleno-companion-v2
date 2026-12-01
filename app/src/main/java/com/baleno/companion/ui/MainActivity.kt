@@ -13,6 +13,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -122,6 +124,9 @@ object Welcome {
     val replay = MutableStateFlow(0)
 }
 
+/** The "Who's driving?" picker shows once per app start. */
+object ProfilePickerShown { var done = false }
+
 /** Each Home-key press bumps this; the UI switches to the Home tab. */
 object HomeNav {
     val requests = MutableStateFlow(0)
@@ -189,7 +194,45 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
     val homeRequests by HomeNav.requests.collectAsState()
     LaunchedEffect(homeRequests) { if (homeRequests > 0) go(Tab.Home) }
 
-    Box(Modifier.fillMaxSize()) {
+    // Screensaver: 2 minutes parked without a touch.
+    var lastTouch by remember { mutableStateOf(System.currentTimeMillis()) }
+    var showSaver by remember { mutableStateOf(false) }
+    val stillParked = !driving && !(live.gpsFix && live.speedKmh > 3)
+    LaunchedEffect(lastTouch, stillParked, settings.screensaver, showWelcome) {
+        showSaver = false
+        if (settings.screensaver && stillParked && !showWelcome) { kotlinx.coroutines.delay(120_000); showSaver = true }
+    }
+
+    // "Who's driving?" once per start, after the welcome, when there are 2+ profiles.
+    var showPicker by remember { mutableStateOf(false) }
+    LaunchedEffect(showWelcome) {
+        if (!showWelcome && !ProfilePickerShown.done && settings.askDriver &&
+            com.baleno.companion.util.Profiles.list(settings).size >= 2) {
+            ProfilePickerShown.done = true
+            showPicker = true
+        }
+    }
+
+    // Theme by time and weather (sunset amber, rain blue, deep black after midnight).
+    val weather by com.baleno.companion.util.Weather.now.collectAsState()
+    val gpsNow by com.baleno.companion.tracking.Gps.health.collectAsState()
+    val moodTick by rememberNow(60_000)
+    val mood = remember(moodTick, weather?.code, gpsNow.lat != null, settings.moodTheme) {
+        if (settings.moodTheme) com.baleno.companion.util.Mood.of(moodTick, weather?.code, gpsNow.lat, gpsNow.lon) else (null to 1f)
+    }
+
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            // Any touch (without consuming it) counts as activity for the screensaver.
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val t = System.currentTimeMillis()
+                    if (t - lastTouch > 2_000) lastTouch = t
+                }
+            }
+        }
+    ) {
         // Ambient light: red when speeding; amber after brisk driving; calm blue when cruising.
         var sporty by remember { mutableStateOf(false) }
         val sportyNow = kotlin.math.abs(live.accelMs2) > 1.6 || live.speedKmh > 95
@@ -201,11 +244,12 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
             settings.ambientMode != "drive" -> Accent
             sporty -> Color(0xFFFFA43A)
             live.gpsFix && live.speedKmh > 15 -> Color(0xFF3B82F6)
-            else -> Accent
+            else -> mood.first ?: Accent
         }
-        val ambient by animateColorAsState(target, tween(1200), label = "ambient")
+        val ambient by animateColorAsState(target, tween(2500), label = "ambient")
+        val glow by androidx.compose.animation.core.animateFloatAsState(mood.second, tween(3000), label = "glow")
         val musicActive = settings.ambientMode == "music" && rememberMusicActive()
-        AmbientBackground(ambient, pulse = musicActive)
+        AmbientBackground(ambient, pulse = musicActive, intensity = glow)
 
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -256,8 +300,18 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
 
         // Phone notifications slide in from the top on every screen.
         NotificationToast(Modifier.align(Alignment.TopCenter).padding(top = 12.dp), driving = driving) { go(Tab.Phone) }
+        // Drive-start message summary, above the dock.
+        SummaryCard(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp))
+        // Incoming calls from the phone: Answer / Decline.
+        CallCard(Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
 
         if (showGoodbye && !showWelcome) GoodbyeOverlay { dismissedTrip = live.tripId; showGoodbye = false }
+
+        VoiceOverlay(onOpenTab = { go(it) })
+
+        if (showPicker && !showWelcome) ProfilePicker { showPicker = false }
+
+        if (showSaver && !showWelcome) Screensaver { showSaver = false; lastTouch = System.currentTimeMillis() }
 
         if (showWelcome) {
             WelcomeOverlay(Color(settings.carColor), greeting(System.currentTimeMillis(), settings.driverName)) {
@@ -286,7 +340,13 @@ private fun Dock(current: Tab, onSelect: (Tab) -> Unit) {
                 val tint by animateColorAsState(if (selected) Accent else p.muted, tween(250), label = "dockTint")
                 val width by animateDpAsState(if (selected) 96.dp else 76.dp, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), label = "dockW")
                 Box(
-                    Modifier.width(width).height(52.dp).clip(RoundedCornerShape(17.dp)).background(bg).pressable { onSelect(t) },
+                    Modifier.width(width).height(52.dp).clip(RoundedCornerShape(17.dp)).background(bg)
+                        .then(
+                            // Hold Home for the voice assistant.
+                            if (t == Tab.Home) Modifier.pointerInput(Unit) {
+                                detectTapGestures(onTap = { onSelect(Tab.Home) }, onLongPress = { Voice.start() })
+                            } else Modifier.pressable { onSelect(t) }
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(t.icon, contentDescription = t.label, tint = tint, modifier = Modifier.size(26.dp))

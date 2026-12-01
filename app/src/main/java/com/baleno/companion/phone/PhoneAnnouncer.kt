@@ -37,13 +37,58 @@ object PhoneAnnouncer {
             PhoneLink.incoming.collect { n ->
                 val s = BalenoApp.repo.prefs.current
                 val driving = Live.status.value.gpsFix && Live.status.value.speedKmh > 10
-                if (driving && s.phoneReadAloud && !(s.phoneCallsOnly && !isCall(n))) speak(n, hideText = s.phoneHideText)
+                when {
+                    n.isIncomingCall -> if (s.phoneReadAloud) say("Call from ${n.title.ifBlank { "unknown number" }}")
+                    driving && s.phoneReadAloud && !(s.phoneCallsOnly && !isCall(n)) -> speak(n, hideText = s.phoneHideText)
+                }
+            }
+        }
+        // Audi-style summary a little after a drive starts: "You have 3 unread messages, from …".
+        scope.launch {
+            var lastTrip: Long? = null
+            Live.status.collect { st ->
+                val trip = st.tripId
+                if (trip != null && trip != lastTrip) {
+                    lastTrip = trip
+                    kotlinx.coroutines.delay(20_000)
+                    if (BalenoApp.repo.prefs.current.driveSummary) summarize()
+                }
             }
         }
     }
 
-    fun isCall(n: PhoneNotif) = n.app.equals("Phone", true) || n.pkg.contains("dialer") || n.pkg.contains("telecom") ||
-        n.pkg == "com.apple.mobilephone" || n.title.contains("call", true)
+    /** Messages worth summarising (not calls or ongoing items). */
+    fun unreadMessages(): List<PhoneNotif> = PhoneLink.notifications.value.filter { !it.ongoing && it.category != "call" }
+
+    /** Shown on screen with a "Read all" button while the summary is spoken. */
+    val summary = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    fun summarize() {
+        val msgs = unreadMessages()
+        if (msgs.isEmpty()) return
+        val senders = msgs.map { it.title.ifBlank { it.app } }.distinct()
+        val who = when (senders.size) {
+            1 -> senders[0]
+            2 -> "${senders[0]} and ${senders[1]}"
+            else -> senders.take(3).dropLast(1).joinToString(", ") + " and " + senders.take(3).last() + if (senders.size > 3) " and others" else ""
+        }
+        val text = "You have ${msgs.size} unread ${if (msgs.size == 1) "message" else "messages"}, from $who."
+        summary.value = text
+        say("$text Say read my messages, or tap Read all.")
+        scope.launch { kotlinx.coroutines.delay(15_000); if (summary.value == text) summary.value = null }
+    }
+
+    /** Reads up to five unread messages, newest first. */
+    fun readAll() {
+        summary.value = null
+        val msgs = unreadMessages().take(5)
+        if (msgs.isEmpty()) { say("No unread messages."); return }
+        val hide = BalenoApp.repo.prefs.current.phoneHideText && Live.status.value.speedKmh > 10
+        msgs.forEach { speak(it, hideText = hide) }
+    }
+
+    fun isCall(n: PhoneNotif) = n.category == "call" || n.category == "missed_call" || n.app.equals("Phone", true) ||
+        n.pkg.contains("dialer") || n.pkg.contains("telecom") || n.pkg == "com.apple.mobilephone"
 
     /** Reads one notification aloud ("WhatsApp from Mom: Reached office?"). */
     fun speak(n: PhoneNotif, hideText: Boolean = false) {
@@ -54,7 +99,8 @@ object PhoneAnnouncer {
         say(text)
     }
 
-    private fun say(text: String) {
+    /** Speaks any sentence (used by the voice assistant too). */
+    fun say(text: String) {
         val ctx = appContext ?: return
         val engine = tts
         if (engine != null && ready) {

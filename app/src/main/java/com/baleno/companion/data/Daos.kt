@@ -60,6 +60,15 @@ interface ServiceLogDao {
 }
 
 @Dao
+interface TripEventDao {
+    @Insert
+    suspend fun insert(e: TripEvent)
+
+    @Query("SELECT * FROM trip_events WHERE tripId = :tripId ORDER BY time")
+    suspend fun forTrip(tripId: Long): List<TripEvent>
+}
+
+@Dao
 interface MaintenanceDao {
     @Query("SELECT * FROM maintenance ORDER BY name")
     fun observeAll(): Flow<List<MaintenanceItem>>

@@ -6,6 +6,17 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+/** Where something happened during a trip: "brake" or "accel" (harsh), shown on the replay map. */
+@Entity(tableName = "trip_events", indices = [Index("tripId")])
+data class TripEvent(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val tripId: Long,
+    val time: Long,
+    val lat: Double,
+    val lon: Double,
+    val type: String,
+)
+
 /** One drive. Written to the database every few seconds while driving, so a power cut loses almost nothing. */
 @Entity(tableName = "trips")
 data class Trip(

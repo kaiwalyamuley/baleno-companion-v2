@@ -32,6 +32,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.BluetoothDisabled
@@ -215,9 +216,11 @@ private fun NotifRow(n: PhoneNotif, quickReply: String, onReply: () -> Unit) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton("Read aloud", primary = true) { PhoneAnnouncer.speak(n) }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton("Read aloud", primary = !n.isMissedCall) { PhoneAnnouncer.speak(n) }
             if (n.canReply) PillButton("Reply: ${quickReply.take(22)}…") { onReply() }
+            // The phone's own buttons, e.g. "Call back" on a missed call.
+            NotifActions(n)
             PillButton("Dismiss") { PhoneLink.dismiss(n) }
         }
     }

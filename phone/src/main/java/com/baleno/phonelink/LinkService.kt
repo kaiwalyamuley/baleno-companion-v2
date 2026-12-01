@@ -133,6 +133,13 @@ class LinkService : Service() {
             this, null, IntentFilter(Intent.ACTION_BATTERY_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )?.let { sendStatus(it) }
         NotifListener.syncAll()
+        // Next calendar event now and every 15 minutes while connected.
+        val calendar = Thread({
+            while (Link.connected.value) {
+                PhoneData.nextEvent(this)?.let { Link.send(it) }
+                runCatching { Thread.sleep(15 * 60_000L) }
+            }
+        }, "LinkCalendar").apply { isDaemon = true; start() }
         try {
             BufferedReader(InputStreamReader(s.inputStream, Charsets.UTF_8)).use { r ->
                 while (running) {
@@ -142,6 +149,14 @@ class LinkService : Service() {
                         when (j.optString("t")) {
                             "reply" -> NotifListener.reply(j.getString("id"), j.getString("text"))
                             "dismiss" -> NotifListener.dismiss(j.getString("id"))
+                            "action" -> NotifListener.action(j.getString("id"), j.getInt("index"))
+                            "lookup" -> {
+                                val found = PhoneData.findContact(this, j.optString("name"))
+                                Link.send(
+                                    JSONObject().put("t", "contact").put("req", j.optString("req"))
+                                        .put("name", found?.first ?: "").put("number", found?.second ?: "")
+                                )
+                            }
                         }
                     }
                 }
@@ -152,6 +167,7 @@ class LinkService : Service() {
             runCatching { s.close() }
             Link.writer = null
             Link.connected.value = false
+            calendar.interrupt()
             Link.state.value = "Waiting for the car"
             refreshNotification()
         }
