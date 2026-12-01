@@ -20,5 +20,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Unit tests (speed-adaptive volume)
+        run: gradle :app:testLiteDebugUnitTest --no-daemon --stacktrace
+
+      - name: Test report
+        if: always()
+        run: |
+          for f in app/build/test-results/testLiteDebugUnitTest/*.xml; do
+            [ -f "$f" ] && grep -o '<testsuite [^>]*>' "$f"
+            [ -f "$f" ] && grep -o '<testcase name="[^"]*"' "$f" | sed 's/<testcase name=/  PASS? /'
+            [ -f "$f" ] && grep -A3 '<failure' "$f" || true
+          done
+
       - name: Compile head-unit app (both editions) and Phone Link
         run: gradle :app:assembleLiteDebug :app:assembleFullDebug :phone:assembleDebug --no-daemon --stacktrace
