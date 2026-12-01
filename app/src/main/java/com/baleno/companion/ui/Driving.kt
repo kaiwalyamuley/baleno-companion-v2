@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.baleno.companion.BalenoApp
@@ -61,6 +62,8 @@ import com.baleno.companion.tracking.Gps
 import com.baleno.companion.tracking.Live
 import com.baleno.companion.tracking.LiveStatus
 import com.baleno.companion.tracking.driveScore
+import com.baleno.companion.tracking.limitOr
+import androidx.compose.foundation.border
 import com.baleno.companion.ui.theme.Accent2
 import com.baleno.companion.ui.theme.AccentBrush
 import com.baleno.companion.ui.theme.Bad
@@ -104,10 +107,13 @@ fun DrivingHome() {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
             Speedometer(
-                speedKmh = live.speedKmh, hasFix = live.gpsFix, limitKmh = settings.speedLimitKmh,
+                speedKmh = live.speedKmh, hasFix = live.gpsFix, limitKmh = live.limitOr(settings.speedLimitKmh),
                 overspeed = live.overspeed, minimal = true, modifier = Modifier.fillMaxWidth().weight(1f),
             )
-            if (live.tripId != null) ScoreChip(live.driveScore)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (live.roadLimit) { LimitSign(live.limitKmh); Spacer(Modifier.width(10.dp)) }
+                if (live.tripId != null) ScoreChip(live.driveScore)
+            }
         }
         Column(Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             RoadAlertBanner(live.roadAlert)
@@ -196,6 +202,52 @@ fun EcoTipBanner(text: String?, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(10.dp))
             Text(text.orEmpty(), fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 20.sp, maxLines = 2)
         }
+    }
+}
+
+/**
+ * Head-up strip: speed (and limit, next turn) pinned to the top-left of every screen while
+ * driving, so it's never hidden behind Media, Phone or Settings.
+ */
+@Composable
+fun HudStrip(modifier: Modifier = Modifier) {
+    val live by Live.status.collectAsState()
+    val nav by com.baleno.companion.media.NavWatcher.instruction.collectAsState()
+    val p = LocalPalette.current
+    Row(
+        modifier.clip(RoundedCornerShape(18.dp))
+            .background(if (p.dark) Color(0xE6101419) else Color(0xE6FFFFFF))
+            .border(1.dp, if (live.overspeed) Bad else p.borderTop, RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (live.gpsFix) live.speedKmh.toInt().toString() else "--",
+            fontFamily = com.baleno.companion.ui.theme.Orbitron, fontSize = 26.sp,
+            color = if (live.overspeed) Bad else p.text,
+        )
+        Text(" km/h", style = MaterialTheme.typography.labelMedium, color = Muted)
+        if (live.roadLimit) { Spacer(Modifier.width(8.dp)); LimitSign(live.limitKmh, 30.dp) }
+        nav?.let { n ->
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.size(width = 1.dp, height = 24.dp).background(p.borderTop))
+            Spacer(Modifier.width(12.dp))
+            Text(n.distance, fontWeight = FontWeight.SemiBold, color = Accent2)
+            Spacer(Modifier.width(6.dp))
+            Text(n.instruction, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 260.dp), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** Round road sign with the current limit (red ring), like a real speed-limit sign. */
+@Composable
+fun LimitSign(limit: Int, size: androidx.compose.ui.unit.Dp = 46.dp) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(Color.White)
+            .border((size.value * 0.11f).dp, Color(0xFFE11D2E), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(limit.toString(), color = Color(0xFF111111), fontWeight = FontWeight.Bold, fontSize = (size.value * 0.38f).sp)
     }
 }
 

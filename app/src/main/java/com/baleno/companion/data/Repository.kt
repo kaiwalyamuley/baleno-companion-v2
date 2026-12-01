@@ -21,6 +21,9 @@ class Repository(val db: AppDatabase, val prefs: Prefs) {
 
     fun deleteTrip(id: Long) = scope.launch { db.trips().delete(id) }
 
+    /** Trip journal edits (note, star, name). */
+    fun updateTrip(trip: Trip) = scope.launch { db.trips().update(trip) }
+
     fun calibrateOdometer(km: Double) =
         prefs.update { it.copy(odoBaseKm = km, gpsAtBaseM = it.gpsTotalM) }
 

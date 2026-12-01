@@ -33,6 +33,8 @@ class TripTracker(
 
     private var roadText: String? = null
     private var roadUntil = 0L
+    private var roadLimit: Int? = null
+    private var lastLimitCheck = 0L
     private var lastRoadCheckWall = 0L
     private var refNanos = 0L
     private var refSpeedMs = 0.0
@@ -145,6 +147,14 @@ class TripTracker(
             return
         }
 
+        // Road speed limit (OpenStreetMap), checked every few seconds.
+        if (repo.prefs.current.roadLimits) {
+            if (wall - lastLimitCheck >= 3_000) {
+                lastLimitCheck = wall
+                roadLimit = SpeedLimits.limitAt(loc, scope)
+            }
+        } else roadLimit = null
+
         val prev = lastFix
         val dtS = if (prev != null) (loc.elapsedRealtimeNanos - prev.elapsedRealtimeNanos) / 1e9 else 0.0
         val speedMs = when {
@@ -205,7 +215,7 @@ class TripTracker(
             }
             if (kmh > t.maxSpeedKmh) t = t.copy(maxSpeedKmh = kmh)
 
-            val limit = repo.prefs.current.speedLimitKmh
+            val limit = effectiveLimit()
             if (!overspeedActive && kmh > limit + 2) {
                 overspeedActive = true
                 t = t.copy(overspeedEvents = t.overspeedEvents + 1)
@@ -281,7 +291,10 @@ class TripTracker(
     }
 
     private suspend fun startTrip(wall: Long): Trip {
-        val fresh = Trip(startTime = wall)
+        // Trip journal: weather at the start; songs are collected from now on.
+        val w = com.baleno.companion.util.Weather.now.value
+        com.baleno.companion.util.Journal.takeSongs()
+        val fresh = Trip(startTime = wall, weather = w?.let { "${it.tempC}° ${it.description}" })
         val saved = fresh.copy(id = repo.db.trips().insert(fresh))
         trip = saved
         stationarySince = null
@@ -311,8 +324,19 @@ class TripTracker(
         trip = null
         stationarySince = null
         fastFixes = 0
-        val done = t.copy(endTime = endTime)
-        if (done.distanceM < MIN_TRIP_M) repo.db.trips().delete(done.id) else repo.db.trips().update(done)
+        var done = t.copy(endTime = endTime)
+        if (done.distanceM < MIN_TRIP_M) {
+            repo.db.trips().delete(done.id)
+        } else {
+            // Trip journal: auto name ("Home → Office") and the songs played.
+            val songs = com.baleno.companion.util.Journal.takeSongs()
+            val pts = runCatching { repo.db.points().forTrip(done.id) }.getOrDefault(emptyList())
+            val name = if (pts.size >= 2) runCatching {
+                com.baleno.companion.util.Journal.name(context, repo.prefs.current, pts.first().lat, pts.first().lon, pts.last().lat, pts.last().lon)
+            }.getOrNull() else null
+            done = done.copy(title = name ?: done.title, songs = songs.takeIf { it.isNotEmpty() }?.joinToString("\n") ?: done.songs)
+            repo.db.trips().update(done)
+        }
         flushMeters()
         lastFix?.let { saveParking(it.latitude, it.longitude) }
     }
@@ -347,9 +371,12 @@ class TripTracker(
         lastPointWall = wall
     }
 
+    /** The road's limit when known, otherwise your own setting. */
+    private fun effectiveLimit(): Int = roadLimit ?: repo.prefs.current.speedLimitKmh
+
     private fun publish(kmh: Double, fix: Boolean) {
         val t = trip
-        val limit = repo.prefs.current.speedLimitKmh
+        val limit = effectiveLimit()
         Live.status.value = LiveStatus(
             tracking = true,
             gpsFix = fix,
@@ -368,6 +395,8 @@ class TripTracker(
             ecoEvents = t?.ecoEvents ?: 0,
             accelMs2 = if (fix) smoothAccel else 0.0,
             tripMovingMs = t?.movingTimeMs ?: 0L,
+            limitKmh = limit,
+            roadLimit = fix && roadLimit != null,
         )
     }
 

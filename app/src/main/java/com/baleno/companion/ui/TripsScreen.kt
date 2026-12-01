@@ -5,6 +5,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,8 +89,16 @@ fun TripsScreen() {
             if (trips.isEmpty()) {
                 Text("No trips yet. Just drive and they'll appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            var starredOnly by rememberSaveable { mutableStateOf(false) }
+            if (trips.isNotEmpty()) {
+                Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("All trips", primary = !starredOnly) { starredOnly = false }
+                    PillButton("★ Starred", primary = starredOnly) { starredOnly = true }
+                }
+            }
+            val shown = if (starredOnly) trips.filter { it.starred } else trips
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(trips, key = { it.id }) { trip ->
+                items(shown, key = { it.id }) { trip ->
                     TripRow(trip, selected = trip.id == selectedId, now = now, cost = trip.distanceKm / kmpl * settings.fuelPricePerL) { selectedId = trip.id }
                 }
             }
@@ -130,17 +141,32 @@ private fun TripRow(trip: Trip, selected: Boolean, now: Long, cost: Double, onCl
         border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
         else BorderStroke(1.dp, com.baleno.companion.ui.theme.LocalPalette.current.borderTop),
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Small map-style preview of the route.
+            val pts by androidx.compose.runtime.produceState<List<TrackPoint>>(emptyList(), trip.id, trip.endTime) {
+                value = runCatching { BalenoApp.repo.trackPoints(trip.id) }.getOrDefault(emptyList())
+            }
+            Box(
+                Modifier.size(width = 64.dp, height = 48.dp).clip(RoundedCornerShape(10.dp))
+                    .background(com.baleno.companion.ui.theme.LocalPalette.current.chip)
+            ) { TrackCanvas(pts, MaterialTheme.colorScheme.primary, Modifier.fillMaxSize().padding(2.dp), thin = true) }
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    Fmt.dateTime(trip.startTime) + (trip.endTime?.let { " – " + Fmt.clock(it) } ?: "  (in progress)"),
-                    fontWeight = FontWeight.SemiBold,
+                    trip.title ?: (Fmt.dateTime(trip.startTime) + (trip.endTime?.let { " – " + Fmt.clock(it) } ?: "  (in progress)")),
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${Fmt.km(trip.distanceM)} · ${Fmt.duration(trip.durationMs(now))} · ${Fmt.money(cost)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    (if (trip.title != null) Fmt.dateTime(trip.startTime) + " · " else "") +
+                        "${Fmt.km(trip.distanceM)} · ${Fmt.duration(trip.durationMs(now))} · ${Fmt.money(cost)}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 )
             }
+            Text(
+                if (trip.starred) "★" else "☆", fontSize = 26.sp,
+                color = if (trip.starred) com.baleno.companion.ui.theme.Warn else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clickable { BalenoApp.repo.updateTrip(trip.copy(starred = !trip.starred)) }.padding(horizontal = 8.dp),
+            )
             Text(trip.score.toString(), style = MaterialTheme.typography.headlineSmall, color = scoreColor(trip.score))
         }
     }
@@ -157,8 +183,38 @@ private fun TripDetail(trip: Trip, kmpl: Double, price: Double, now: Long, onDel
     val litres = trip.distanceKm / kmpl
     Panel(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(Fmt.dateTime(trip.startTime), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(trip.title ?: Fmt.dateTime(trip.startTime), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(
+                    listOfNotNull(if (trip.title != null) Fmt.dateTime(trip.startTime) else null, trip.weather).joinToString("  ·  "),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                if (trip.starred) "★" else "☆", fontSize = 28.sp,
+                color = if (trip.starred) com.baleno.companion.ui.theme.Warn else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clickable { BalenoApp.repo.updateTrip(trip.copy(starred = !trip.starred)) }.padding(horizontal = 6.dp),
+            )
             IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Delete trip") }
+        }
+        // Journal: songs played and your note.
+        trip.songs?.lines()?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.let { songs ->
+            Text(
+                "♪ " + songs.take(3).joinToString("  ·  ") + if (songs.size > 3) "  +${songs.size - 3} more" else "",
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+        var note by remember(trip.id) { mutableStateOf(trip.note.orEmpty()) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+            androidx.compose.material3.OutlinedTextField(
+                note, { note = it.take(200) }, placeholder = { Text("Add a note to this drive") },
+                singleLine = true, modifier = Modifier.weight(1f).height(52.dp),
+            )
+            if (note != trip.note.orEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                PillButton("Save", primary = true) { BalenoApp.repo.updateTrip(trip.copy(note = note.trim().ifBlank { null })) }
+            }
         }
         Row(Modifier.fillMaxWidth()) {
             Stat("Distance", Fmt.km(trip.distanceM), Modifier.weight(1f))
@@ -268,7 +324,7 @@ private fun TripReport(trips: List<Trip>, kmpl: Double, price: Double, now: Long
 
 /** Draws the route shape without a map, so it works fully offline. */
 @Composable
-private fun TrackCanvas(points: List<TrackPoint>, color: Color, modifier: Modifier) {
+private fun TrackCanvas(points: List<TrackPoint>, color: Color, modifier: Modifier, thin: Boolean = false) {
     Canvas(modifier) {
         if (points.size < 2) return@Canvas
         val cosLat = cos(Math.toRadians(points.first().lat))
@@ -278,7 +334,7 @@ private fun TrackCanvas(points: List<TrackPoint>, color: Color, modifier: Modifi
         val minY = ys.min(); val maxY = ys.max()
         val spanX = (maxX - minX).coerceAtLeast(1e-6)
         val spanY = (maxY - minY).coerceAtLeast(1e-6)
-        val pad = 16f
+        val pad = if (thin) 4f else 16f
         val scale = min((size.width - 2 * pad) / spanX, (size.height - 2 * pad) / spanY)
         val offX = (size.width - spanX * scale) / 2
         val offY = (size.height - spanY * scale) / 2
@@ -291,8 +347,8 @@ private fun TrackCanvas(points: List<TrackPoint>, color: Color, modifier: Modifi
             val p = toOffset(i)
             if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
         }
-        drawPath(path, color, style = Stroke(width = 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(Good, radius = 10f, center = toOffset(0))
-        drawCircle(Bad, radius = 10f, center = toOffset(points.lastIndex))
+        drawPath(path, color, style = Stroke(width = if (thin) 2.5f else 6f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(Good, radius = if (thin) 3f else 10f, center = toOffset(0))
+        drawCircle(Bad, radius = if (thin) 3f else 10f, center = toOffset(points.lastIndex))
     }
 }

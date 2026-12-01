@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +58,10 @@ fun CarHub() {
                 }
             }
             Box(Modifier.weight(1f))
+            if (section == 3) {
+                PillButton("Monthly report", primary = true) { Report.open.value = true }
+                Box(Modifier.width(14.dp))
+            }
             Text("Odometer ${Fmt.kmValue(Repository.odometerKm(settings))}", style = MaterialTheme.typography.labelLarge, color = Muted)
         }
         AnimatedContent(

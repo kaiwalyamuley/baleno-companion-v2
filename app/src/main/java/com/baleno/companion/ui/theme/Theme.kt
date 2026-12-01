@@ -201,6 +201,24 @@ val NightVisionPalette = NightPalette.copy(
     glow = 0.45f,
 )
 
+/** Red night mode (highways after dark): dim red text on black keeps your night vision. */
+val RedNightPalette = NightPalette.copy(
+    bg = Color.Black,
+    text = Color(0xFFFF6B5A),
+    muted = Color(0xFFB0453A),
+    info = Color(0xFFFF6B5A),
+    glassTop = Color(0x14FF3B2F),
+    glassBottom = Color(0x05FF3B2F),
+    borderTop = Color(0x55FF3B2F),
+    borderBottom = Color(0x15FF3B2F),
+    track = Color(0x33FF3B2F),
+    tick = Color(0xFFFF6B5A),
+    tickMinor = Color(0x80FF6B5A),
+    chip = Color(0x22FF3B2F),
+    rail = Color(0xFF000000),
+    glow = 0.3f,
+)
+
 val LocalPalette = compositionLocalOf { NightPalette }
 
 /** Shortcuts for the current day/night palette. */
@@ -265,10 +283,11 @@ private fun animatedPalette(target: CarPalette): CarPalette {
 
 /** [dark] = night look. Colours cross-fade over 1.5 s when it switches. */
 @Composable
-fun BalenoTheme(dark: Boolean = true, content: @Composable () -> Unit) {
+fun BalenoTheme(dark: Boolean = true, red: Boolean = false, content: @Composable () -> Unit) {
     val t = Look.theme
     val f = Look.font
     val target = when {
+        dark && red -> RedNightPalette
         dark && Look.nightVision -> NightVisionPalette
         dark -> NightPalette.copy(bg = t.nightBg)
         else -> DayPalette.copy(bg = t.dayBg)

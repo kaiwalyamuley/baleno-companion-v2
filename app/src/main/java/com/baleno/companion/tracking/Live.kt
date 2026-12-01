@@ -25,7 +25,14 @@ data class LiveStatus(
     /** Smoothed acceleration (m/s²), for the ambient light. */
     val accelMs2: Double = 0.0,
     val tripMovingMs: Long = 0,
+    /** Limit in force (road's when known, else your setting); 0 = not published yet. */
+    val limitKmh: Int = 0,
+    /** True when [limitKmh] comes from the road (OpenStreetMap). */
+    val roadLimit: Boolean = false,
 )
+
+/** Limit to show on gauges: the live one, or your setting before the first GPS fix. */
+fun LiveStatus.limitOr(setting: Int): Int = if (limitKmh > 0) limitKmh else setting
 
 /** Live drive score for the current trip, same formula as a finished trip's score. */
 val LiveStatus.driveScore: Int

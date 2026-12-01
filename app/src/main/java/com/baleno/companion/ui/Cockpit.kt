@@ -43,6 +43,7 @@ import com.baleno.companion.BuildConfig
 import com.baleno.companion.media.NavWatcher
 import com.baleno.companion.tracking.Live
 import com.baleno.companion.tracking.driveScore
+import com.baleno.companion.tracking.limitOr
 import com.baleno.companion.ui.theme.Accent2
 import com.baleno.companion.ui.theme.LocalPalette
 import com.baleno.companion.ui.theme.Muted
@@ -111,10 +112,11 @@ fun CockpitHome() {
             Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(Fmt.clock(now), fontFamily = Orbitron, fontSize = 20.sp, color = p.text)
                 Speedometer(
-                    speedKmh = live.speedKmh, hasFix = live.gpsFix, limitKmh = settings.speedLimitKmh,
+                    speedKmh = live.speedKmh, hasFix = live.gpsFix, limitKmh = live.limitOr(settings.speedLimitKmh),
                     overspeed = live.overspeed, minimal = true,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
+                if (live.roadLimit) LimitSign(live.limitKmh)
                 if (live.tripId != null) {
                     Text(
                         "${Fmt.km(live.tripDistanceM)}  ·  score ${live.driveScore}",

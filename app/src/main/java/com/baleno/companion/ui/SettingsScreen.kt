@@ -227,6 +227,58 @@ fun SettingsScreen() {
             }
 
             Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
+                SectionTitle("Home widgets")
+                Text("Widgets in view", color = Muted, style = MaterialTheme.typography.labelLarge)
+                ChoiceGrid(listOf("2" to "2 large", "3" to "3 compact"), s.widgetsInView.toString(), columns = 2) { v ->
+                    repo.prefs.update { it.copy(widgetsInView = v.toInt()) }
+                }
+                Text("Order and visibility", color = Muted, style = MaterialTheme.typography.labelLarge)
+                val order = widgetLayout(s.widgetOrder, "")
+                val hidden = s.widgetsHidden.split(',').filter { it.isNotBlank() }.toSet()
+                order.forEachIndexed { i, id ->
+                    val name = HomeWidgets.firstOrNull { it.first == id }?.second ?: id
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, modifier = Modifier.weight(1f), color = if (id in hidden) Muted else LocalPalette.current.text)
+                        androidx.compose.material3.IconButton(onClick = {
+                            if (i > 0) {
+                                val l = order.toMutableList(); l.add(i - 1, l.removeAt(i))
+                                repo.prefs.update { it.copy(widgetOrder = l.joinToString(",")) }
+                            }
+                        }, enabled = i > 0) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, contentDescription = "Move up") }
+                        androidx.compose.material3.IconButton(onClick = {
+                            if (i < order.lastIndex) {
+                                val l = order.toMutableList(); l.add(i + 1, l.removeAt(i))
+                                repo.prefs.update { it.copy(widgetOrder = l.joinToString(",")) }
+                            }
+                        }, enabled = i < order.lastIndex) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = "Move down") }
+                        Switch(checked = id !in hidden, onCheckedChange = { on ->
+                            val next = if (on) hidden - id else hidden + id
+                            repo.prefs.update { it.copy(widgetsHidden = next.joinToString(",")) }
+                        })
+                    }
+                }
+            }
+
+            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
+                SectionTitle("Driving comfort")
+                SwitchRow("Road speed limits (OpenStreetMap)", s.roadLimits) { v -> repo.prefs.update { it.copy(roadLimits = v) } }
+                Text("Shows the road's limit as a sign and beeps against it; your own limit is used where the road's isn't mapped.", style = MaterialTheme.typography.labelMedium, color = Muted)
+                SwitchRow("Dim the screen after dark", s.autoDim) { v -> repo.prefs.update { it.copy(autoDim = v) } }
+                SwitchRow("Red night mode on highways (70+ km/h)", s.redNight) { v -> repo.prefs.update { it.copy(redNight = v) } }
+                SwitchRow("Lyrics on the Media tab", s.lyrics) { v -> repo.prefs.update { it.copy(lyrics = v) } }
+                SwitchRow("Music suggestion when a drive starts", s.smartMusic) { v -> repo.prefs.update { it.copy(smartMusic = v) } }
+                var tank by remember { mutableStateOf(Fmt.num(s.tankLitres, 0)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NumberField(tank, { tank = it }, "Fuel tank size (litres)", Modifier.weight(1f))
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                    OutlinedButton(onClick = {
+                        tank.toDoubleOrNull()?.takeIf { it in 10.0..120.0 }?.let { v -> repo.prefs.update { it.copy(tankLitres = v) } }
+                        Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
+                    }) { Text("Save") }
+                }
+            }
+
+            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
                 SectionTitle("Phone Link")
                 val linkState by com.baleno.companion.phone.PhoneLink.state.collectAsState()
                 val ancsState by com.baleno.companion.phone.Ancs.state.collectAsState()

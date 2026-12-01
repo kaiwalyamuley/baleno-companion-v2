@@ -154,7 +154,27 @@ fun AppRoot() {
         "night" -> true
         else -> remember(now, gps.lat != null) { !com.baleno.companion.util.DayNight.isDay(now) }
     }
-    BalenoTheme(dark = dark) { AppContent(settings) }
+    // Night comfort: dim the screen after dark (only this app's window; the head unit's own setting is untouched).
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    LaunchedEffect(dark, settings.autoDim) {
+        activity?.window?.let { w ->
+            w.attributes = w.attributes.apply {
+                screenBrightness = if (dark && settings.autoDim) 0.35f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            }
+        }
+    }
+    // Red night mode on highways: on above 70 km/h after dark, off below 50.
+    val live by Live.status.collectAsState()
+    var red by remember { mutableStateOf(false) }
+    LaunchedEffect(live.speedKmh > 70, live.speedKmh < 50, dark, settings.redNight) {
+        red = when {
+            !dark || !settings.redNight -> false
+            live.gpsFix && live.speedKmh > 70 -> true
+            live.speedKmh < 50 -> false
+            else -> red
+        }
+    }
+    BalenoTheme(dark = dark, red = red) { AppContent(settings) }
 }
 
 @Composable
@@ -300,14 +320,24 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
 
         // Phone notifications slide in from the top on every screen.
         NotificationToast(Modifier.align(Alignment.TopCenter).padding(top = 12.dp), driving = driving) { go(Tab.Phone) }
+        // Head-up speed strip on every screen except Home while driving.
+        if (live.gpsFix && live.speedKmh > 5 && tab != Tab.Home) {
+            HudStrip(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 8.dp))
+        }
         // Drive-start message summary, above the dock.
         SummaryCard(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp))
+        // Smart music suggestion and low fuel range warning.
+        MusicSuggestionCard(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp))
+        FuelRangeAlert(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp)) { go(Tab.Car) }
         // Incoming calls from the phone: Answer / Decline.
         CallCard(Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
 
         if (showGoodbye && !showWelcome) GoodbyeOverlay { dismissedTrip = live.tripId; showGoodbye = false }
 
         VoiceOverlay(onOpenTab = { go(it) })
+
+        SmartMusicWatcher()
+        MonthlyReportOverlay()
 
         if (showPicker && !showWelcome) ProfilePicker { showPicker = false }
 

@@ -98,6 +98,22 @@ data class Settings(
     val activeProfile: String = "",
     /** Ask "Who's driving?" after the welcome when there are 2+ profiles. */
     val askDriver: Boolean = true,
+    // ── v2.2 ──
+    val lyrics: Boolean = true,
+    /** One-tap music suggestion when a drive starts (commute / calm / highway). */
+    val smartMusic: Boolean = true,
+    /** Use the road's speed limit from OpenStreetMap when known. */
+    val roadLimits: Boolean = true,
+    /** Fuel tank size for the range estimate (Baleno: 37 L). */
+    val tankLitres: Double = 37.0,
+    /** Dim the screen automatically after sunset. */
+    val autoDim: Boolean = true,
+    /** Red-tinted night mode on highways (above 70 km/h after dark). */
+    val redNight: Boolean = false,
+    /** Home widgets: order and hidden ids (comma-separated), and how many fit in view (2 or 3). */
+    val widgetOrder: String = "",
+    val widgetsHidden: String = "",
+    val widgetsInView: Int = 3,
 )
 
 /** v2 has no drive modes: speed volume is simply your setting. */
@@ -187,6 +203,15 @@ class Prefs(context: Context) {
             profilesJson = sp.getString("profilesJson", d.profilesJson) ?: "",
             activeProfile = sp.getString("activeProfile", d.activeProfile) ?: "",
             askDriver = sp.getBoolean("askDriver", d.askDriver),
+            lyrics = sp.getBoolean("lyrics", d.lyrics),
+            smartMusic = sp.getBoolean("smartMusic", d.smartMusic),
+            roadLimits = sp.getBoolean("roadLimits", d.roadLimits),
+            tankLitres = sp.getDouble("tankLitres", d.tankLitres),
+            autoDim = sp.getBoolean("autoDim", d.autoDim),
+            redNight = sp.getBoolean("redNight", d.redNight),
+            widgetOrder = sp.getString("widgetOrder", d.widgetOrder) ?: "",
+            widgetsHidden = sp.getString("widgetsHidden", d.widgetsHidden) ?: "",
+            widgetsInView = sp.getInt("widgetsInView", d.widgetsInView),
         )
     }
 
@@ -248,6 +273,15 @@ class Prefs(context: Context) {
             .putString("profilesJson", s.profilesJson)
             .putString("activeProfile", s.activeProfile)
             .putBoolean("askDriver", s.askDriver)
+            .putBoolean("lyrics", s.lyrics)
+            .putBoolean("smartMusic", s.smartMusic)
+            .putBoolean("roadLimits", s.roadLimits)
+            .putString("tankLitres", s.tankLitres.toString())
+            .putBoolean("autoDim", s.autoDim)
+            .putBoolean("redNight", s.redNight)
+            .putString("widgetOrder", s.widgetOrder)
+            .putString("widgetsHidden", s.widgetsHidden)
+            .putInt("widgetsInView", s.widgetsInView)
             .apply()
     }
 

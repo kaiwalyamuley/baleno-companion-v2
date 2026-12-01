@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Trip::class, TrackPoint::class, MaintenanceItem::class, FuelEntry::class, ServiceRecord::class, TripEvent::class],
-    version = 3,
+    version = 4,
     // Two editions build in parallel and would race on the same schema JSON file.
     exportSchema = false,
 )
@@ -22,6 +22,17 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun events(): TripEventDao
 
     companion object {
+        /** v4: trip journal (name, note, star, weather, songs). Keeps all trips. */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trips ADD COLUMN title TEXT")
+                db.execSQL("ALTER TABLE trips ADD COLUMN note TEXT")
+                db.execSQL("ALTER TABLE trips ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE trips ADD COLUMN weather TEXT")
+                db.execSQL("ALTER TABLE trips ADD COLUMN songs TEXT")
+            }
+        }
+
         /** v3: where harsh braking / acceleration happened (for the trip replay map). */
         private val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -49,7 +60,7 @@ abstract class AppDatabase : RoomDatabase() {
             Room.databaseBuilder(context, AppDatabase::class.java, "baleno.db")
                 // WAL survives sudden power loss (ignition off) far better than the rollback journal.
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

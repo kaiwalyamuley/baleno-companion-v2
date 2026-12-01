@@ -166,6 +166,7 @@ fun MusicScreen() {
             Modifier.weight(1.15f).fillMaxHeight().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (settings.lyrics) LyricsPanel(ui.track, Modifier.fillMaxWidth())
             Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
                 BoardLabel("SEARCH & PLAY")
                 OutlinedTextField(

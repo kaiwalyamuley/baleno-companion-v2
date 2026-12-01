@@ -57,6 +57,9 @@ import com.baleno.companion.phone.LinkState
 import com.baleno.companion.phone.PhoneLink
 import com.baleno.companion.tracking.Gps
 import com.baleno.companion.tracking.Live
+import com.baleno.companion.tracking.limitOr
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import com.baleno.companion.ui.theme.Accent
 import com.baleno.companion.ui.theme.LocalPalette
 import com.baleno.companion.ui.theme.Muted
@@ -92,7 +95,11 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
     }
     val todayKm = trips.filter { it.startTime >= dayStart }.sumOf { it.distanceKm }
 
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Two fingers: swipe up = volume up, swipe down = mute.
+    Column(
+        Modifier.fillMaxSize().twoFingerSwipe(onUp = { GestureActions.volumeUp(context) }, onDown = { GestureActions.toggleMute(context) }),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         // ── Header ──
         Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(Fmt.clock(now), fontFamily = Orbitron, fontSize = 28.sp, fontWeight = FontWeight.Normal)
@@ -123,9 +130,12 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
             // ── Speed ──
             Panel(Modifier.width(320.dp).fillMaxHeight().entrance(0), padding = 16.dp) {
                 Speedometer(
-                    speedKmh = live.speedKmh, hasFix = live.gpsFix, limitKmh = settings.speedLimitKmh,
+                    speedKmh = live.speedKmh, hasFix = live.gpsFix, limitKmh = live.limitOr(settings.speedLimitKmh),
                     overspeed = live.overspeed, minimal = true,
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    // Long-press the speedometer: navigate home.
+                    modifier = Modifier.fillMaxWidth().weight(1f).pointerInput(settings.homeAddress) {
+                        detectTapGestures(onLongPress = { navigateTo(context, settings.homeAddress, "Home") })
+                    },
                 )
                 Row(
                     Modifier.fillMaxWidth().pressable { showGpsHelp = true }.padding(vertical = 4.dp),

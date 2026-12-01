@@ -204,6 +204,16 @@ class TrackingService : Service(), TripTracker.Alerts {
         if (prefs.iphoneLink) runCatching { com.baleno.companion.phone.Ancs.start(this) }
         com.baleno.companion.phone.PhoneAnnouncer.start(this)
 
+        // Trip journal: remember songs heard while a trip is running.
+        scope.launch {
+            val np = com.baleno.companion.media.NowPlaying
+            kotlinx.coroutines.flow.combine(np.track, np.notificationTrack, np.browserTrack, np.broadcastTrack) { a, b, c, d ->
+                (a ?: b ?: c ?: d)?.let { t -> if (t.artist.isBlank()) t.title else "${t.title} — ${t.artist}" }
+            }.collect { song ->
+                if (song != null && Live.status.value.tripId != null) com.baleno.companion.util.Journal.onSong(song)
+            }
+        }
+
         val tracker = TripTracker(BalenoApp.repo, this, applicationContext, scope)
         this.tracker = tracker
         scope.launch {

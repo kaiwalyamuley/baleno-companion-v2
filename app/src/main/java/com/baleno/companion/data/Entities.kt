@@ -32,6 +32,15 @@ data class Trip(
     val overspeedEvents: Int = 0,
     /** Eco trainer: wasteful moments (aggressive acceleration, late braking, long idling, high speed). */
     @ColumnInfo(defaultValue = "0") val ecoEvents: Int = 0,
+    // ── Trip journal (v4) ──
+    /** Auto name, e.g. "Home → Office". */
+    val title: String? = null,
+    val note: String? = null,
+    @ColumnInfo(defaultValue = "0") val starred: Boolean = false,
+    /** Weather when the trip started, e.g. "27° Partly cloudy". */
+    val weather: String? = null,
+    /** Songs played, newline-separated. */
+    val songs: String? = null,
 )
 
 /** 0–100 eco score: penalises wasteful moments per 10 km and idling. */

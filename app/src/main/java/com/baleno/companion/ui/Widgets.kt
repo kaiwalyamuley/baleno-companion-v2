@@ -74,19 +74,55 @@ import java.util.Locale
 
 private val WidgetWidth = 250.dp
 
+/** All Home widgets: id → display name (order here is the default order). */
+val HomeWidgets = listOf(
+    "navigate" to "Navigate",
+    "phone" to "Phone",
+    "range" to "Fuel range",
+    "weather" to "Weather",
+    "event" to "Next event",
+    "battery" to "Phone battery",
+    "fuel" to "Fuel this month",
+    "timer" to "Parked / driving timer",
+    "health" to "Car health",
+    "commute" to "Commute",
+    "report" to "Monthly report",
+)
+
+/** Widget ids in your chosen order (new widgets are appended), without hidden ones. */
+fun widgetLayout(order: String, hidden: String): List<String> {
+    val saved = order.split(',').filter { id -> HomeWidgets.any { it.first == id } }
+    val all = saved + HomeWidgets.map { it.first }.filter { it !in saved }
+    val off = hidden.split(',').toSet()
+    return all.filter { it !in off }
+}
+
 /** BMW iDrive-style row of live widgets on Home. Swipe it sideways for more. */
 @Composable
 fun WidgetsRow(modifier: Modifier = Modifier, onOpen: (Tab) -> Unit) {
-    LazyRow(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { NavigateCard(Modifier.width(WidgetWidth).fillMaxHeight()) { onOpen(Tab.Map) } }
-        item { PhoneCard(Modifier.width(WidgetWidth).fillMaxHeight()) { onOpen(Tab.Phone) } }
-        item { WeatherWidget(Modifier.width(WidgetWidth).fillMaxHeight()) }
-        item { EventWidget(Modifier.width(WidgetWidth).fillMaxHeight()) }
-        item { PhoneBatteryWidget(Modifier.width(210.dp).fillMaxHeight()) }
-        item { FuelMonthWidget(Modifier.width(210.dp).fillMaxHeight()) { onOpen(Tab.Car) } }
-        item { TimerWidget(Modifier.width(210.dp).fillMaxHeight()) }
-        item { CarHealthCard(Modifier.width(280.dp).fillMaxHeight(), compact = true) }
-        item { CommuteCard(Modifier.width(300.dp).fillMaxHeight(), compact = true) }
+    val settings by BalenoApp.repo.settings.collectAsState()
+    val ids = widgetLayout(settings.widgetOrder, settings.widgetsHidden)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val perView = settings.widgetsInView.coerceIn(2, 3)
+        val w = (maxWidth - 12.dp * (perView - 1)) / perView
+        LazyRow(Modifier.fillMaxWidth().fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(ids.size, key = { ids[it] }) { i ->
+                val m = Modifier.width(w).fillMaxHeight()
+                when (ids[i]) {
+                    "navigate" -> NavigateCard(m) { onOpen(Tab.Map) }
+                    "phone" -> PhoneCard(m) { onOpen(Tab.Phone) }
+                    "range" -> FuelRangeWidget(m) { onOpen(Tab.Car) }
+                    "weather" -> WeatherWidget(m)
+                    "event" -> EventWidget(m)
+                    "battery" -> PhoneBatteryWidget(m)
+                    "fuel" -> FuelMonthWidget(m) { onOpen(Tab.Car) }
+                    "timer" -> TimerWidget(m)
+                    "health" -> CarHealthCard(m, compact = true)
+                    "commute" -> CommuteCard(m, compact = true)
+                    "report" -> ReportWidget(m)
+                }
+            }
+        }
     }
 }
 
