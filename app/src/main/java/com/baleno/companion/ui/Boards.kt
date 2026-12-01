@@ -393,7 +393,7 @@ fun NavigationBoard(onOpenMap: () -> Unit, modifier: Modifier = Modifier) {
                 val n = nav
                 if (n != null) {
                     TurnCard(n.distance, n.instruction, n.eta, n.appName, n.arrow) {
-                        runCatching { n.open?.send() }.onFailure { onOpenMap() }
+                        openNavigation(context, n)
                     }
                     Spacer(Modifier.weight(1f))
                 } else {
@@ -659,6 +659,15 @@ fun searchNearby(context: Context, what: String) =
 fun openMapsApp(context: Context) {
     val launch = context.packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
     startSafely(context, launch ?: Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=")))
+}
+
+/**
+ * Tapping a turn card while navigating: back to the navigation app on its live route (the
+ * notification's own action), or simply open Google Maps, which resumes the active route.
+ */
+fun openNavigation(context: Context, n: com.baleno.companion.media.NavInstruction) {
+    val pi = n.open
+    if (pi == null || runCatching { pi.send() }.isFailure) openMapsApp(context)
 }
 
 internal fun openMusicApp(context: Context) =

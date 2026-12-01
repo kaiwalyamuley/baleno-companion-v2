@@ -114,6 +114,14 @@ fun SettingsScreen() {
                 ThemePicker(s.colorTheme) { id -> repo.prefs.update { it.copy(colorTheme = id) } }
                 Text("Font style", color = Muted, style = MaterialTheme.typography.labelLarge)
                 FontPicker(s.fontStyle) { id -> repo.prefs.update { it.copy(fontStyle = id) } }
+                Text("Screen size", color = Muted, style = MaterialTheme.typography.labelLarge)
+                ChoiceGrid(listOf("auto" to "Fit screen (9-inch)", "compact" to "Compact"), s.uiScale, columns = 2) { v ->
+                    repo.prefs.update { it.copy(uiScale = v) }
+                }
+                Text(
+                    "Fit screen scales the whole design to your display (1024×600, 1280×720 or others). Compact shows everything 10% smaller.",
+                    style = MaterialTheme.typography.labelMedium, color = Muted,
+                )
                 SwitchRow("Night vision (high contrast after dark)", s.nightVision) { v -> repo.prefs.update { it.copy(nightVision = v) } }
                 Text("Ambient lighting", color = Muted, style = MaterialTheme.typography.labelLarge)
                 ChoiceGrid(
@@ -357,9 +365,17 @@ fun SettingsScreen() {
                 SectionTitle("Driving assist")
                 Text("While driving show", color = Muted, style = MaterialTheme.typography.labelLarge)
                 ChoiceGrid(
-                    listOf("cockpit" to "Virtual cockpit", "buttons" to "Big buttons"),
-                    s.drivingView, columns = 2,
+                    listOf("cockpit" to "Virtual cockpit", "buttons" to "Big buttons", "off" to "Off"),
+                    s.drivingView, columns = 3,
                 ) { v -> repo.prefs.update { it.copy(drivingView = v) } }
+                Text(
+                    when (s.drivingView) {
+                        "off" -> "Off: the normal Home dashboard stays on screen while you drive."
+                        "buttons" -> "Big buttons: a simplified screen above 20 km/h."
+                        else -> "Virtual cockpit: map, big speed dial, music and next turn above 20 km/h."
+                    },
+                    style = MaterialTheme.typography.labelMedium, color = Muted,
+                )
                 SwitchRow("Eco trainer tips", s.ecoTips) { v -> repo.prefs.update { it.copy(ecoTips = v) } }
                 SwitchRow("Arrival assist (suggest usual destinations)", s.arrivalAssist) { v -> repo.prefs.update { it.copy(arrivalAssist = v) } }
                 SwitchRow("Goodbye card with trip summary", s.goodbyeCard) { v -> repo.prefs.update { it.copy(goodbyeCard = v) } }

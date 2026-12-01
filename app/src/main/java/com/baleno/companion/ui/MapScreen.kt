@@ -270,7 +270,7 @@ private fun GoogleSdkMapScreen() {
                 scope.launch { runCatching { camera.animate(CameraUpdateFactory.newLatLngZoom(LatLng(place.lat, place.lon), 15f), 900) } }
             }
             nav?.let { n ->
-                TurnCard(n.distance, n.instruction, n.eta, n.appName, n.arrow) { runCatching { n.open?.send() } }
+                TurnCard(n.distance, n.instruction, n.eta, n.appName, n.arrow) { openNavigation(context, n) }
             }
         }
 

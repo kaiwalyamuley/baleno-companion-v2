@@ -180,7 +180,18 @@ fun AppRoot() {
             else -> red
         }
     }
-    BalenoTheme(dark = dark, red = red) { AppContent(settings) }
+    // Fit the design (made for 1024×600) to the exact screen: any 9-inch or 10-inch head unit, at
+    // any pixel density, gets a full-screen layout with everything in proportion.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val base = androidx.compose.ui.platform.LocalDensity.current
+        val fit = kotlin.math.min(maxWidth.value / 1024f, maxHeight.value / 600f).coerceIn(0.6f, 2.5f)
+        val factor = fit * (if (settings.uiScale == "compact") 0.9f else 1f)
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * factor, base.fontScale),
+        ) {
+            BalenoTheme(dark = dark, red = red) { AppContent(settings) }
+        }
+    }
 }
 
 @Composable
@@ -309,7 +320,7 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
                             .padding(start = 18.dp, end = 18.dp, top = 16.dp),
                     ) {
                         when (dockTabs[page]) {
-                            Tab.Home -> if (driving) {
+                            Tab.Home -> if (driving && settings.drivingView != "off") {
                                 if (settings.drivingView == "buttons") DrivingHome() else CockpitHome()
                             } else {
                                 HomeV2(onOpen = { go(it) })
@@ -338,8 +349,12 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
 
         // Phone notifications slide in from the top on every screen.
         NotificationToast(Modifier.align(Alignment.TopCenter).padding(top = 12.dp), driving = driving) { go(Tab.Phone) }
+        // Night ride (screen almost off) sits under alerts, calls and notifications so those still show.
+        NightRideOverlay()
+        val nightOn by NightRide.on.collectAsState()
+
         // Clock on every screen (Home already shows the time in its header).
-        if (tab != Tab.Home) {
+        if (tab != Tab.Home && !nightOn) {
             val clockNow by rememberNow(15_000)
             androidx.compose.material3.Text(
                 com.baleno.companion.util.Fmt.clock(clockNow),
@@ -353,7 +368,7 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
             )
         }
         // Head-up speed strip on every screen except Home while driving.
-        if (live.gpsFix && live.speedKmh > 5 && tab != Tab.Home) {
+        if (live.gpsFix && live.speedKmh > 5 && tab != Tab.Home && !nightOn) {
             HudStrip(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 8.dp))
         }
         // Drive-start message summary, above the dock.

@@ -247,8 +247,15 @@ object VoiceCommands {
             "next", "next song", "skip", "next track" -> { next(context); return "Next song" }
             "previous", "previous song", "go back", "last song" -> { previous(context); return "Previous song" }
         }
-        after("play")?.let { q ->
-            val app = voicePlay(context, q) ?: return "No music app found."
+        after("play")?.let { raw ->
+            // "play Varoon Forever on YT music" → song "Varoon Forever", app YouTube Music.
+            val appWords = mapOf(
+                "on yt music" to YT_MUSIC, "on youtube music" to YT_MUSIC, "on you tube music" to YT_MUSIC,
+                "on youtube" to YT_MUSIC, "on spotify" to "com.spotify.music",
+            )
+            val hit = appWords.entries.firstOrNull { raw.endsWith(it.key) }
+            val q = hit?.let { raw.removeSuffix(it.key).trim() } ?: raw
+            val app = voicePlay(context, q, hit?.value) ?: return "No music app found."
             return "Playing $q on $app"
         }
         if (text.contains("volume")) {

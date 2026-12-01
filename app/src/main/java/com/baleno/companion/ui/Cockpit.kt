@@ -110,7 +110,16 @@ fun CockpitHome() {
 
             // ── Centre: big dial ──
             Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(Fmt.clock(now), fontFamily = Orbitron, fontSize = 20.sp, color = p.text)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(Fmt.clock(now), fontFamily = Orbitron, fontSize = 20.sp, color = p.text)
+                    Spacer(Modifier.width(12.dp))
+                    // Night ride: screen almost off.
+                    Text(
+                        "☾ Night ride", style = MaterialTheme.typography.labelLarge, color = p.text,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(p.chip).pressable { NightRide.start() }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
                 Speedometer(
                     speedKmh = live.speedKmh, hasFix = live.gpsFix, limitKmh = live.limitOr(settings.speedLimitKmh),
                     overspeed = live.overspeed, minimal = true,
@@ -131,7 +140,7 @@ fun CockpitHome() {
                 EcoTipBanner(live.ecoTip)
                 val n = nav
                 if (n != null) {
-                    TurnCard(n.distance, n.instruction, n.eta, n.appName, n.arrow) { runCatching { n.open?.send() } }
+                    TurnCard(n.distance, n.instruction, n.eta, n.appName, n.arrow) { openNavigation(context, n) }
                 } else {
                     Panel(Modifier.fillMaxWidth(), padding = 14.dp) {
                         BoardLabel("HEADING")

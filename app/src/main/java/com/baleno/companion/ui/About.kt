@@ -39,6 +39,12 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
+    "YouTube Music now plays the exact song (quick picks and voice)",
+    "Music pauses on a call and resumes after hang-up",
+    "Night ride: screen almost off with a faint speed and clock",
+    "Navigate widget opens Google Maps while navigating",
+    "While-driving view can be turned off",
+    "Interface fits your screen size (9-inch ready)",
     "Quick picks now actually play (background play where possible)",
     "Music auto-starts above 20 km/h at low volume (YouTube Music)",
     "Search suggestions in Media and on the Map",

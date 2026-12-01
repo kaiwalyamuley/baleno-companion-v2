@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -112,6 +113,12 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
                 Icon(Icons.Filled.Bluetooth, contentDescription = "Phone connected", tint = Muted, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(14.dp))
+            // Night ride: screen almost off.
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(LocalPalette.current.chip).pressable { NightRide.start() },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.NightsStay, contentDescription = "Night ride (screen off)", tint = LocalPalette.current.text, modifier = Modifier.size(22.dp)) }
+            Spacer(Modifier.width(8.dp))
             Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Accent.copy(alpha = 0.18f)).pressable { Voice.start() },
                 contentAlignment = Alignment.Center,
@@ -251,7 +258,7 @@ internal fun NavigateCard(modifier: Modifier, onOpenMap: () -> Unit) {
     val n = nav
     if (n != null) {
         // Navigating: show the next turn right here.
-        Panel(modifier.pressable { runCatching { n.open?.send() }.onFailure { onOpenMap() } }, padding = 16.dp, spacing = 6.dp) {
+        Panel(modifier.pressable { openNavigation(context, n) }, padding = 16.dp, spacing = 6.dp) {
             BoardLabel("NAVIGATING · ${n.appName.uppercase()}")
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {

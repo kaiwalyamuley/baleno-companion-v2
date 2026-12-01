@@ -348,7 +348,7 @@ fun OsmMapScreen() {
                 control.goTo(place.lat, place.lon, 15.0)
             }
             nav?.let { n ->
-                TurnCard(n.distance, n.instruction, n.eta, n.appName, n.arrow) { runCatching { n.open?.send() } }
+                TurnCard(n.distance, n.instruction, n.eta, n.appName, n.arrow) { openNavigation(context, n) }
             }
         }
 

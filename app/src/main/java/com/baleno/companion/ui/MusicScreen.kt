@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -345,10 +346,11 @@ private fun findMusicApps(context: Context): List<MusicApp> {
 }
 
 /** For the voice assistant: play [query] in your preferred music app. Returns the app's name, or null. */
-internal fun voicePlay(context: Context, query: String): String? {
+internal fun voicePlay(context: Context, query: String, pkg: String? = null): String? {
     val s = com.baleno.companion.BalenoApp.repo.prefs.current
     val apps = findMusicApps(context)
-    val app = apps.firstOrNull { it.pkg == s.musicApp.ifBlank { YT_MUSIC } } ?: apps.firstOrNull() ?: return null
+    val app = (pkg?.let { p -> apps.firstOrNull { it.pkg == p } })
+        ?: apps.firstOrNull { it.pkg == s.musicApp.ifBlank { YT_MUSIC } } ?: apps.firstOrNull() ?: return null
     playFromSearch(context, app, query, s.musicReturn)
     return app.label
 }
@@ -362,6 +364,26 @@ private fun playFromSearch(context: Context, app: MusicApp, query: String, comeB
     val handler = Handler(Looper.getMainLooper())
     val am = appCtx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
     val before = com.baleno.companion.media.NowPlaying.controllerFor(app.pkg)?.metadata?.description?.title?.toString()
+
+    // YouTube Music only *searches* when asked to "play from search". So find the exact song and
+    // open YouTube Music on it (music.youtube.com/watch?v=…), which starts playing right away.
+    if (app.pkg == YT_MUSIC && query.isNotBlank()) {
+        Toast.makeText(context, "Finding \"$query\"…", Toast.LENGTH_SHORT).show()
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+            val id = com.baleno.companion.media.YouTubeLookup.firstVideoId(query)
+            if (id != null) {
+                val watch = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://music.youtube.com/watch?v=$id"))
+                    .setPackage(YT_MUSIC).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (runCatching { appCtx.startActivity(watch) }.isSuccess) {
+                    Toast.makeText(appCtx, "Playing \"$query\" on YouTube Music", Toast.LENGTH_SHORT).show()
+                    if (comeBack) returnWhenPlaying(appCtx, handler, am)
+                    return@launch
+                }
+            }
+            openAndPlay(appCtx, app, query, comeBack, handler, am)
+        }
+        return
+    }
 
     // 1) Best: ask the app's own media session to play it in the background (no screen switch).
     val controller = com.baleno.companion.media.NowPlaying.controllerFor(app.pkg)
@@ -394,16 +416,23 @@ private fun openAndPlay(context: Context, app: MusicApp, query: String, comeBack
         Toast.makeText(context, "Search for \"$query\" in ${app.label}", Toast.LENGTH_LONG).show()
         return
     }
-    if (comeBack) {
-        // Return to the dashboard only once music is actually playing (checks at 5 s and 9 s),
-        // so if the app only showed results you stay there to tap a song.
-        fun back() = runCatching {
-            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-        }
-        handler.postDelayed({
-            if (am.isMusicActive) back() else handler.postDelayed({ if (am.isMusicActive) back() }, 4_000)
-        }, 5_000)
+    if (comeBack) returnWhenPlaying(context, handler, am)
+}
+
+/**
+ * Comes back to the dashboard only once music is actually playing (checks at 4, 7 and 10 s), so if
+ * the app only shows results you stay there to tap a song.
+ */
+private fun returnWhenPlaying(context: Context, handler: Handler, am: android.media.AudioManager) {
+    fun back() = runCatching {
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
+    handler.postDelayed({
+        if (am.isMusicActive) back()
+        else handler.postDelayed({
+            if (am.isMusicActive) back() else handler.postDelayed({ if (am.isMusicActive) back() }, 3_000)
+        }, 3_000)
+    }, 4_000)
 }
 
 /** Starts music hands-free in your default app: resume via the media session, else open it and play. */

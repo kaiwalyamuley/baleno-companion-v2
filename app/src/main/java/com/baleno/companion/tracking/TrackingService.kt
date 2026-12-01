@@ -203,6 +203,8 @@ class TrackingService : Service(), TripTracker.Alerts {
         if (prefs.phoneLink) runCatching { com.baleno.companion.phone.PhoneLink.start(this) }
         if (prefs.iphoneLink) runCatching { com.baleno.companion.phone.Ancs.start(this) }
         com.baleno.companion.phone.PhoneAnnouncer.start(this)
+        // Pause music while on a call, resume after hang-up.
+        CallMusicGuard.start(applicationContext, scope)
 
         // Trip journal: remember songs heard while a trip is running.
         scope.launch {

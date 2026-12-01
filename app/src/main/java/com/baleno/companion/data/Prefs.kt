@@ -119,6 +119,8 @@ data class Settings(
     val autoMusic: Boolean = true,
     /** Volume for auto-started music, as a fraction of max (low by default). */
     val autoMusicVolume: Double = 0.3,
+    /** Interface size: "auto" (fills the screen, e.g. a 9-inch unit) or "compact" (90%). */
+    val uiScale: String = "auto",
 )
 
 /** v2 has no drive modes: speed volume is simply your setting. */
@@ -219,6 +221,7 @@ class Prefs(context: Context) {
             widgetsInView = sp.getInt("widgetsInView", d.widgetsInView),
             autoMusic = sp.getBoolean("autoMusic", d.autoMusic),
             autoMusicVolume = sp.getDouble("autoMusicVolume", d.autoMusicVolume),
+            uiScale = sp.getString("uiScale", d.uiScale) ?: d.uiScale,
         )
     }
 
@@ -291,6 +294,7 @@ class Prefs(context: Context) {
             .putInt("widgetsInView", s.widgetsInView)
             .putBoolean("autoMusic", s.autoMusic)
             .putString("autoMusicVolume", s.autoMusicVolume.toString())
+            .putString("uiScale", s.uiScale)
             .apply()
     }
 
