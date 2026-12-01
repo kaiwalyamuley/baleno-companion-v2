@@ -51,6 +51,8 @@ import com.baleno.companion.media.NowPlaying
 import com.baleno.companion.tracking.Live
 import com.baleno.companion.tracking.TrackingService
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.ui.unit.sp
 import com.baleno.companion.ui.theme.Accent
 import com.baleno.companion.ui.theme.AccentBrush
