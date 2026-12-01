@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 2000 + buildNumber
-        versionName = "2.0.${buildNumber - 1}"
+        versionName = System.getenv("V2_VERSION") ?: "2.0.${buildNumber - 1}"
     }
 
     // Signed with the same key as the head-unit app (written by CI).

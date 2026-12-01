@@ -25,7 +25,8 @@ android {
         minSdk = 24          // Android 7.0 — covers almost every aftermarket head unit
         targetSdk = 34
         versionCode = 2000 + buildNumber
-        versionName = "2.0.${buildNumber - 1}"
+        // "2.1.0" etc. from the Build v2 workflow (major.minor in version.txt, patch counted per release).
+        versionName = System.getenv("V2_VERSION") ?: "2.0.${buildNumber - 1}"
     }
 
     // CI writes app/release.jks from a repository secret. The same key must sign every
