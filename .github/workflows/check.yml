@@ -1,0 +1,24 @@
+name: Compile check
+
+# Quick compile of every v2 module on each push (debug builds, nothing published).
+# Signed release APKs are built by the "Build v2" workflow in the baleno-companion repo,
+# which holds the signing key, so v2 installs as an update over v0.1.x.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compile head-unit app (both editions) and Phone Link
+        run: gradle :app:assembleLiteDebug :app:assembleFullDebug :phone:assembleDebug --no-daemon --stacktrace

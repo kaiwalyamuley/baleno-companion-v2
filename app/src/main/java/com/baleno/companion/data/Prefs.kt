@@ -1,0 +1,232 @@
+package com.baleno.companion.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.updateAndGet
+
+data class Settings(
+    val speedLimitKmh: Int = 80,
+    val fuelPricePerL: Double = 105.0,
+    val defaultKmpl: Double = 18.0,
+    val breakReminderMin: Int = 120,
+    val autoStart: Boolean = true,
+    /** Odometer = odoBaseKm + (gpsTotalM - gpsAtBaseM) / 1000. Re-based whenever you enter a real reading. */
+    val odoBaseKm: Double = 0.0,
+    val gpsAtBaseM: Double = 0.0,
+    val gpsTotalM: Double = 0.0,
+    val seeded: Boolean = false,
+    /** ARGB body colour for the car illustration (default: a Nexa-style blue). */
+    val carColor: Long = 0xFF1F4BA5,
+    val useCarPhoto: Boolean = false,
+    val welcomeAnimation: Boolean = true,
+    val driverName: String = "",
+    val homeAddress: String = "",
+    val workAddress: String = "",
+    val welcomeSound: Boolean = true,
+    val welcomeVoice: Boolean = true,
+    /** "auto" (sunrise/sunset), "day" or "night". */
+    val themeMode: String = "auto",
+    /** "minimal" or "detailed" Home dashboard. */
+    val dashboardStyle: String = "minimal",
+    /** Preferred music app package for search / quick picks ("" = first installed). */
+    val musicApp: String = "",
+    /** Recent music searches, newest first, newline-separated. */
+    val recentMusic: String = "",
+    /** Come back to the dashboard a few seconds after starting music in another app. */
+    val musicReturn: Boolean = true,
+    /** "modern" (rolling digits) or "flip" (split-flap). */
+    val clockStyle: String = "modern",
+    /** Colour theme id (see Themes). */
+    val colorTheme: String = "noir",
+    /** Dashboard font style id (see DashFonts). */
+    val fontStyle: String = "v2",
+    /** Look up missing album art online (song + artist sent to Apple's public iTunes search). */
+    val onlineArt: Boolean = true,
+    /** Map tab: "auto" (Google SDK if a key is built in, else OpenStreetMap), "osm" or "web" (Google Maps website). */
+    val mapEngine: String = "auto",
+    /** Speed-adaptive media volume: "off", "low", "medium" or "high". */
+    val speedVolume: String = "medium",
+    /** Chime + banner for speed cameras and speed breakers ahead (OpenStreetMap data). */
+    val roadAlerts: Boolean = true,
+    /** Soft tone on harsh braking / acceleration. */
+    val harshAlerts: Boolean = true,
+    /** Simplified, large-button Home above 20 km/h. */
+    val drivingMode: Boolean = true,
+    /** Weather on the Home dashboard (Open-Meteo, location rounded to ~1 km). */
+    val weather: Boolean = true,
+    /** Where the car was last parked (NaN = unknown). */
+    val parkLat: Double = Double.NaN,
+    val parkLon: Double = Double.NaN,
+    val parkTime: Long = 0L,
+    /** BMW-style drive mode: "comfort", "sport" or "eco". */
+    val driveMode: String = "comfort",
+    /** Background glow: "drive" (follows driving style), "music" (pulses with music) or "theme". */
+    val ambientMode: String = "drive",
+    /** High-contrast night palette after dark. */
+    val nightVision: Boolean = false,
+    /** Sound profile: "flat", "bass", "vocal", "concert", "night". */
+    val soundProfile: String = "flat",
+    val serviceCentrePhone: String = "",
+    val ecoTips: Boolean = true,
+    val arrivalAssist: Boolean = true,
+    val goodbyeCard: Boolean = true,
+    /** Screen while driving (driving mode): "cockpit" (virtual cockpit) or "buttons" (big buttons). */
+    val drivingView: String = "cockpit",
+    // ── v2: Phone Link ──
+    /** Receive notifications from the Android companion app over Bluetooth. */
+    val phoneLink: Boolean = true,
+    /** Receive iPhone notifications via ANCS (Bluetooth LE). */
+    val iphoneLink: Boolean = true,
+    /** Read new messages aloud while driving. */
+    val phoneReadAloud: Boolean = true,
+    /** Show only the sender while driving, not the message text. */
+    val phoneHideText: Boolean = false,
+    /** While driving, show only calls (do not disturb for messages). */
+    val phoneCallsOnly: Boolean = false,
+    /** Quick reply text. */
+    val quickReply: String = "Driving right now, will call you soon.",
+)
+
+/** v2 has no drive modes: speed volume is simply your setting. */
+val Settings.effectiveSpeedVolume: String get() = speedVolume
+
+/** v2 has no drive modes: one harsh-event sensitivity. */
+@Suppress("unused")
+val Settings.harshFactor: Double get() = 1.0
+
+class Prefs(context: Context) {
+    private val sp = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val state = MutableStateFlow(load())
+
+    val settings: StateFlow<Settings> = state
+    val current: Settings get() = state.value
+
+    @Synchronized
+    fun update(block: (Settings) -> Settings) {
+        save(state.updateAndGet(block))
+    }
+
+    private fun load(): Settings {
+        val d = Settings()
+        // First start of v2 over v0.1.x: switch to the new look once; data and other settings stay.
+        if (sp.getInt("uiVersion", 1) < 2) {
+            sp.edit()
+                .putString("colorTheme", d.colorTheme)
+                .putString("fontStyle", d.fontStyle)
+                .putString("driveMode", "comfort")
+                .putInt("uiVersion", 2)
+                .apply()
+        }
+        return Settings(
+            speedLimitKmh = sp.getInt("speedLimitKmh", d.speedLimitKmh),
+            fuelPricePerL = sp.getDouble("fuelPricePerL", d.fuelPricePerL),
+            defaultKmpl = sp.getDouble("defaultKmpl", d.defaultKmpl),
+            breakReminderMin = sp.getInt("breakReminderMin", d.breakReminderMin),
+            autoStart = sp.getBoolean("autoStart", d.autoStart),
+            odoBaseKm = sp.getDouble("odoBaseKm", d.odoBaseKm),
+            gpsAtBaseM = sp.getDouble("gpsAtBaseM", d.gpsAtBaseM),
+            gpsTotalM = sp.getDouble("gpsTotalM", d.gpsTotalM),
+            seeded = sp.getBoolean("seeded", d.seeded),
+            carColor = sp.getLong("carColor", d.carColor),
+            useCarPhoto = sp.getBoolean("useCarPhoto", d.useCarPhoto),
+            welcomeAnimation = sp.getBoolean("welcomeAnimation", d.welcomeAnimation),
+            driverName = sp.getString("driverName", d.driverName) ?: "",
+            homeAddress = sp.getString("homeAddress", d.homeAddress) ?: "",
+            workAddress = sp.getString("workAddress", d.workAddress) ?: "",
+            welcomeSound = sp.getBoolean("welcomeSound", d.welcomeSound),
+            welcomeVoice = sp.getBoolean("welcomeVoice", d.welcomeVoice),
+            themeMode = sp.getString("themeMode", d.themeMode) ?: d.themeMode,
+            dashboardStyle = sp.getString("dashboardStyle", d.dashboardStyle) ?: d.dashboardStyle,
+            musicApp = sp.getString("musicApp", d.musicApp) ?: "",
+            recentMusic = sp.getString("recentMusic", d.recentMusic) ?: "",
+            musicReturn = sp.getBoolean("musicReturn", d.musicReturn),
+            clockStyle = sp.getString("clockStyle", d.clockStyle) ?: d.clockStyle,
+            colorTheme = sp.getString("colorTheme", d.colorTheme) ?: d.colorTheme,
+            fontStyle = sp.getString("fontStyle", d.fontStyle) ?: d.fontStyle,
+            onlineArt = sp.getBoolean("onlineArt", d.onlineArt),
+            mapEngine = sp.getString("mapEngine", d.mapEngine) ?: d.mapEngine,
+            speedVolume = sp.getString("speedVolume", d.speedVolume) ?: d.speedVolume,
+            roadAlerts = sp.getBoolean("roadAlerts", d.roadAlerts),
+            harshAlerts = sp.getBoolean("harshAlerts", d.harshAlerts),
+            drivingMode = sp.getBoolean("drivingMode", d.drivingMode),
+            weather = sp.getBoolean("weather", d.weather),
+            parkLat = sp.getDouble("parkLat", d.parkLat),
+            parkLon = sp.getDouble("parkLon", d.parkLon),
+            parkTime = sp.getLong("parkTime", d.parkTime),
+            driveMode = "comfort",   // v2: drive modes removed
+            ambientMode = sp.getString("ambientMode", d.ambientMode) ?: d.ambientMode,
+            nightVision = sp.getBoolean("nightVision", d.nightVision),
+            soundProfile = sp.getString("soundProfile", d.soundProfile) ?: d.soundProfile,
+            serviceCentrePhone = sp.getString("serviceCentrePhone", d.serviceCentrePhone) ?: "",
+            ecoTips = sp.getBoolean("ecoTips", d.ecoTips),
+            arrivalAssist = sp.getBoolean("arrivalAssist", d.arrivalAssist),
+            goodbyeCard = sp.getBoolean("goodbyeCard", d.goodbyeCard),
+            drivingView = sp.getString("drivingView", d.drivingView) ?: d.drivingView,
+            phoneLink = sp.getBoolean("phoneLink", d.phoneLink),
+            iphoneLink = sp.getBoolean("iphoneLink", d.iphoneLink),
+            phoneReadAloud = sp.getBoolean("phoneReadAloud", d.phoneReadAloud),
+            phoneHideText = sp.getBoolean("phoneHideText", d.phoneHideText),
+            phoneCallsOnly = sp.getBoolean("phoneCallsOnly", d.phoneCallsOnly),
+            quickReply = sp.getString("quickReply", d.quickReply) ?: d.quickReply,
+        )
+    }
+
+    private fun save(s: Settings) {
+        sp.edit()
+            .putInt("speedLimitKmh", s.speedLimitKmh)
+            .putString("fuelPricePerL", s.fuelPricePerL.toString())
+            .putString("defaultKmpl", s.defaultKmpl.toString())
+            .putInt("breakReminderMin", s.breakReminderMin)
+            .putBoolean("autoStart", s.autoStart)
+            .putString("odoBaseKm", s.odoBaseKm.toString())
+            .putString("gpsAtBaseM", s.gpsAtBaseM.toString())
+            .putString("gpsTotalM", s.gpsTotalM.toString())
+            .putBoolean("seeded", s.seeded)
+            .putLong("carColor", s.carColor)
+            .putBoolean("useCarPhoto", s.useCarPhoto)
+            .putBoolean("welcomeAnimation", s.welcomeAnimation)
+            .putString("driverName", s.driverName)
+            .putString("homeAddress", s.homeAddress)
+            .putString("workAddress", s.workAddress)
+            .putBoolean("welcomeSound", s.welcomeSound)
+            .putBoolean("welcomeVoice", s.welcomeVoice)
+            .putString("themeMode", s.themeMode)
+            .putString("dashboardStyle", s.dashboardStyle)
+            .putString("musicApp", s.musicApp)
+            .putString("recentMusic", s.recentMusic)
+            .putBoolean("musicReturn", s.musicReturn)
+            .putString("clockStyle", s.clockStyle)
+            .putString("colorTheme", s.colorTheme)
+            .putString("fontStyle", s.fontStyle)
+            .putBoolean("onlineArt", s.onlineArt)
+            .putString("mapEngine", s.mapEngine)
+            .putString("speedVolume", s.speedVolume)
+            .putBoolean("roadAlerts", s.roadAlerts)
+            .putBoolean("harshAlerts", s.harshAlerts)
+            .putBoolean("drivingMode", s.drivingMode)
+            .putBoolean("weather", s.weather)
+            .putString("parkLat", s.parkLat.toString())
+            .putString("parkLon", s.parkLon.toString())
+            .putLong("parkTime", s.parkTime)
+            .putString("driveMode", s.driveMode)
+            .putString("ambientMode", s.ambientMode)
+            .putBoolean("nightVision", s.nightVision)
+            .putString("soundProfile", s.soundProfile)
+            .putString("serviceCentrePhone", s.serviceCentrePhone)
+            .putBoolean("ecoTips", s.ecoTips)
+            .putBoolean("arrivalAssist", s.arrivalAssist)
+            .putBoolean("goodbyeCard", s.goodbyeCard)
+            .putString("drivingView", s.drivingView)
+            .putBoolean("phoneLink", s.phoneLink)
+            .putBoolean("iphoneLink", s.iphoneLink)
+            .putBoolean("phoneReadAloud", s.phoneReadAloud)
+            .putBoolean("phoneHideText", s.phoneHideText)
+            .putBoolean("phoneCallsOnly", s.phoneCallsOnly)
+            .putString("quickReply", s.quickReply)
+            .apply()
+    }
+
+    private fun android.content.SharedPreferences.getDouble(key: String, default: Double): Double =
+        getString(key, null)?.toDoubleOrNull() ?: default
+}
