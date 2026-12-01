@@ -34,6 +34,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,7 +78,7 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
     val hasPermission = rememberLocationPermission()
     val gpsUi = gpsStatus(gps, live, hasPermission)
     val phone by PhoneLink.status.collectAsState()
-    var showGpsHelp by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showGpsHelp by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { NowPlaying.start(context) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { NowPlaying.start(context) }
