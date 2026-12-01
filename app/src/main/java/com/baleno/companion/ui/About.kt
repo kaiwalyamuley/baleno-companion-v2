@@ -39,12 +39,16 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
-    "Voice assistant: hold Home or tap the mic",
-    "Live widgets row on Home",
-    "Calls on the car screen with Answer / Decline",
-    "Trip replay map with speed colours",
-    "Car health and commute insights",
-    "Screensaver, time & weather theme, driver profiles",
+    "Lyrics with album and year on the Media tab",
+    "Head-up speed strip while driving on every screen",
+    "Road speed limits (sign under the gauge, smarter beep)",
+    "Fuel range estimate with a low-fuel warning",
+    "Trip journal: names, weather, songs, notes, stars",
+    "Smart music suggestions for commute, rain, night and highway",
+    "Two-finger volume/mute, long-press speedometer to go home",
+    "Reorder and hide Home widgets; 2 or 3 in view",
+    "Auto-dim after dark and red highway night mode",
+    "Monthly car report with a QR summary",
 )
 
 /** Version info and credits (Settings). */
