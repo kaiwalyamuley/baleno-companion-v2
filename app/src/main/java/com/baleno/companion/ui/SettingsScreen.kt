@@ -403,13 +403,22 @@ fun SettingsScreen() {
                 ChoiceGrid(
                     listOf("off" to "Off", "low" to "Low", "medium" to "Medium", "high" to "High"),
                     s.speedVolume, columns = 4,
+                    // (the test below uses Medium when this is Off)
                 ) { v -> repo.prefs.update { it.copy(speedVolume = v) } }
                 Text(
                     "Music gets louder step by step as you speed up and drops back as you slow down. " +
                         "Change the volume yourself any time: that becomes your new base level.",
                     style = MaterialTheme.typography.labelMedium, color = Muted,
                 )
-                SwitchRow("Speed camera & speed breaker alerts", s.roadAlerts) { v -> repo.prefs.update { it.copy(roadAlerts = v) } }
+                // In-car test while parked: simulated 0 → 100 → 0 km/h drive.
+                val testStatus by com.baleno.companion.tracking.SpeedVolume.testStatus.collectAsState()
+                OutlinedButton(
+                    onClick = {
+                        com.baleno.companion.tracking.SpeedVolume.runTest(context.applicationContext, scope, s.speedVolume)
+                    },
+                    enabled = testStatus == null,
+                ) { Text(if (testStatus == null) "Test speed volume (play music first)" else "Testing…") }
+                testStatus?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Accent) }, s.roadAlerts) { v -> repo.prefs.update { it.copy(roadAlerts = v) } }
                 SwitchRow("Tone on harsh braking / acceleration", s.harshAlerts) { v -> repo.prefs.update { it.copy(harshAlerts = v) } }
                 SwitchRow("Driving mode (big buttons above 20 km/h)", s.drivingMode) { v -> repo.prefs.update { it.copy(drivingMode = v) } }
                 SwitchRow("Weather on Home", s.weather) { v -> repo.prefs.update { it.copy(weather = v) } }
