@@ -8,7 +8,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -242,14 +241,14 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
                         }
                     }
                 }
-                AnimatedVisibility(
-                    visible = showApps,
-                    enter = fadeIn(tween(250)) + scaleIn(tween(300), initialScale = 0.96f),
-                    exit = fadeOut(tween(180)),
-                ) {
-                    Box(Modifier.fillMaxSize().background(LocalPalette.current.bg).padding(start = 18.dp, end = 18.dp, top = 16.dp)) {
-                        AppsScreen()
-                    }
+                val appsShown by androidx.compose.animation.core.animateFloatAsState(if (showApps) 1f else 0f, tween(260), label = "apps")
+                if (appsShown > 0.01f) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .graphicsLayer { alpha = appsShown; val s = 0.96f + 0.04f * appsShown; scaleX = s; scaleY = s }
+                            .background(LocalPalette.current.bg)
+                            .padding(start = 18.dp, end = 18.dp, top = 16.dp),
+                    ) { AppsScreen() }
                 }
             }
             Dock(tab) { go(it) }
