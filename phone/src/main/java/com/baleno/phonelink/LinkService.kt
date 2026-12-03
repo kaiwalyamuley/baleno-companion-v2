@@ -63,7 +63,12 @@ class LinkService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == ACTION_STOP) {
+            // With car alerts on, only the Bluetooth link stops; the service keeps checking the car.
+            if (!(running && CarAlerts.enabled(this))) { stopSelf(); return START_NOT_STICKY }
+            runCatching { socket?.close() }
+            return START_STICKY
+        }
         startInForeground()
         if (!running) {
             running = true
@@ -71,6 +76,13 @@ class LinkService : Service() {
                 this, battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
             )
             Thread({ loop() }, "LinkService").apply { isDaemon = true; start() }
+            // Car alerts from Baleno Cloud (car moved / parked / low fuel), when signed in.
+            Thread({
+                while (running) {
+                    val wait = runCatching { if (CarAlerts.enabled(this)) CarAlerts.check(this) else 60_000L }.getOrDefault(120_000L)
+                    sleep(wait)
+                }
+            }, "CarAlerts").apply { isDaemon = true; start() }
         }
         return START_STICKY
     }
@@ -88,7 +100,8 @@ class LinkService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        val btOk = Build.VERSION.SDK_INT < 31 || checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, if (btOk) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else startForeground(1, n)
     }
 
@@ -96,6 +109,7 @@ class LinkService : Service() {
     private fun loop() {
         var wait = 5_000L
         while (running) {
+            if (Link.prefs(this).getBoolean("paused", false)) { Link.state.value = "Paused"; sleep(10_000); continue }
             val address = Link.prefs(this).getString("device", null)
             val adapter: BluetoothAdapter? = (getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
             if (address == null || adapter == null || !adapter.isEnabled) {
@@ -218,6 +232,6 @@ class LinkService : Service() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val p = Link.prefs(context)
-        if (p.getString("device", null) != null && !p.getBoolean("paused", false)) LinkService.start(context)
+        if ((p.getString("device", null) != null && !p.getBoolean("paused", false)) || CarAlerts.enabled(context)) LinkService.start(context)
     }
 }

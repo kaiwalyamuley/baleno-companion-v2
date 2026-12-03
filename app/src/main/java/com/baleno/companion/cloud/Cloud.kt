@@ -166,6 +166,24 @@ object Cloud {
             upsert("trips", "owner,local_id", arr, token)
         }
 
+        // Fill-ups added on the phone or web app carry a negative id: copy them into the car's fuel log,
+        // then remove the cloud copy (the upload below sends it back under the car's own id).
+        val (fc, fb) = http("GET", "/rest/v1/fuel?select=*&local_id=lt.0", null, token)
+        if (fc in 200..299) {
+            val added = JSONArray(fb)
+            for (i in 0 until added.length()) {
+                val f = added.getJSONObject(i)
+                val time = parseIso(f.optString("time")) ?: continue
+                db.fuel().insert(com.baleno.companion.data.FuelEntry(
+                    time = time, odometerKm = f.optDouble("odometer_km", repo.odometerKm()),
+                    litres = f.optDouble("litres", 0.0), pricePerLitre = f.optDouble("price_per_l", 0.0),
+                    fullTank = f.optBoolean("full_tank", false),
+                ))
+                http("DELETE", "/rest/v1/fuel?local_id=eq.${f.getLong("local_id")}", null, token)
+            }
+            if (added.length() > 0) Log.i(TAG, "Imported ${added.length()} fill-ups from the phone")
+        }
+
         // Fuel, service plan and service history are small: send them whole.
         val fuel = db.fuel().observeAll().first()
         upsert("fuel", "owner,local_id", JSONArray().apply {
@@ -296,4 +314,13 @@ object Cloud {
     }
     private fun iso(ms: Long): String = isoFmt.get()!!.format(Date(ms))
     private fun round5(v: Double) = Math.round(v * 1e5) / 1e5
+
+    /** Postgres timestamptz ("2026-12-03T10:23:13.422+00:00" and similar) → epoch ms. */
+    private fun parseIso(s: String): Long? = runCatching {
+        // Normalise fractional seconds to exactly 3 digits and "Z" to +00:00, then parse (works on API 24).
+        var t = s.trim().replace(" ", "T").replace(Regex("Z$"), "+00:00")
+        t = if (Regex("""\.\d+""").containsMatchIn(t)) t.replace(Regex("""\.(\d+)""")) { "." + (it.groupValues[1] + "00").take(3) }
+            else t.replace(Regex("""(T\d{2}:\d{2}:\d{2})"""), "$1.000")
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).parse(t)?.time
+    }.getOrNull()
 }

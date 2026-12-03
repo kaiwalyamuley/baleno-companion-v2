@@ -41,10 +41,14 @@ fun Root() {
     var tab by rememberSaveable { mutableStateOf(0) }
     Column(Modifier.fillMaxSize().background(Color(0xFF07090D))) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (tab == 0) CarTab() else LinkScreen()
+            when (tab) {
+                0 -> CarTab()
+                1 -> AlertsTab()
+                else -> LinkScreen()
+            }
         }
         Row(Modifier.fillMaxWidth().background(Color(0xFF0B0F14)).navigationBarsPadding()) {
-            listOf("Car", "Phone Link").forEachIndexed { i, label ->
+            listOf("Car", "Alerts", "Phone Link").forEachIndexed { i, label ->
                 Box(
                     Modifier.weight(1f).clickable { tab = i }.padding(vertical = 14.dp),
                     contentAlignment = Alignment.Center,

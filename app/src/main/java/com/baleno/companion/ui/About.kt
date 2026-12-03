@@ -39,6 +39,8 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
+    "Fill-ups added on your phone or the web app appear in the car's fuel log",
+    "Phone Link: car moved, parked and low-fuel alerts (Alerts tab)",
     "Baleno Cloud: see live location, trips, fuel and service on your phone (Settings → Cloud & phone)",
     "Phone Link app: new Car tab with the cloud view",
     "Night ride wakes up briefly for turns, speed cameras and calls, then goes dark again",
