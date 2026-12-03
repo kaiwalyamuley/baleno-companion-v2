@@ -92,6 +92,26 @@ class SpeedVolumeModelTest {
         go(130); assertEquals(11, v)          // +5 steps (High's maximum)
     }
 
+    // ── Digital boost steps (used when Android's volume is fixed at maximum) ──
+
+    @Test fun boostSteps_followSpeedWithHysteresis() {
+        var s = 0
+        s = SpeedVolumeModel.nextSteps(20.0, "medium", s); assertEquals(0, s)
+        s = SpeedVolumeModel.nextSteps(40.0, "medium", s); assertEquals(1, s)
+        s = SpeedVolumeModel.nextSteps(100.0, "medium", s); assertEquals(3, s)
+        s = SpeedVolumeModel.nextSteps(90.0, "medium", s); assertEquals(3, s)   // 90 ≥ 96 − 8
+        s = SpeedVolumeModel.nextSteps(85.0, "medium", s); assertEquals(2, s)
+        s = SpeedVolumeModel.nextSteps(0.0, "medium", s); assertEquals(0, s)
+    }
+
+    @Test fun boostSteps_offIsZero() {
+        assertEquals(0, SpeedVolumeModel.nextSteps(120.0, "off", 3))
+    }
+
+    @Test fun boostSteps_highMaxesAtFive() {
+        assertEquals(5, SpeedVolumeModel.nextSteps(140.0, "high", 0))
+    }
+
     @Test fun neverGoesAboveMaximum() {
         volume = 29
         assertEquals(30, drive(100))

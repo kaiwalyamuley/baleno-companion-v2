@@ -410,6 +410,17 @@ fun SettingsScreen() {
                         "Change the volume yourself any time: that becomes your new base level.",
                     style = MaterialTheme.typography.labelMedium, color = Muted,
                 )
+                Text("How to make it louder", color = Muted, style = MaterialTheme.typography.labelLarge)
+                ChoiceGrid(
+                    listOf("auto" to "Auto", "system" to "Android volume", "boost" to "Digital boost"),
+                    s.speedVolumeMethod, columns = 3,
+                ) { v -> repo.prefs.update { it.copy(speedVolumeMethod = v) } }
+                Text(
+                    "Many head units keep Android's volume at maximum and set loudness in their own amplifier (the knob). " +
+                        "Digital boost then adds up to +15 dB to the music instead. Auto picks the one that works. " +
+                        "If neither works, look for \"Speed volume\" / \"Speed compensation\" in the head unit's own sound or car settings.",
+                    style = MaterialTheme.typography.labelMedium, color = Muted,
+                )
                 // In-car test while parked: simulated 0 → 100 → 0 km/h drive.
                 val testStatus by com.baleno.companion.tracking.SpeedVolume.testStatus.collectAsState()
                 OutlinedButton(

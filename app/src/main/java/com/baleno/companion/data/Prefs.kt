@@ -123,6 +123,8 @@ data class Settings(
     val uiScale: String = "auto",
     /** Welcome sound + animation when driving off after 30+ minutes parked (units that never sleep). */
     val welcomeOnDrive: Boolean = true,
+    /** Speed volume method: "auto", "system" (Android volume) or "boost" (digital gain, for head units whose amplifier controls loudness). */
+    val speedVolumeMethod: String = "auto",
 )
 
 /** v2 has no drive modes: speed volume is simply your setting. */
@@ -225,6 +227,7 @@ class Prefs(context: Context) {
             autoMusicVolume = sp.getDouble("autoMusicVolume", d.autoMusicVolume),
             uiScale = sp.getString("uiScale", d.uiScale) ?: d.uiScale,
             welcomeOnDrive = sp.getBoolean("welcomeOnDrive", d.welcomeOnDrive),
+            speedVolumeMethod = sp.getString("speedVolumeMethod", d.speedVolumeMethod) ?: d.speedVolumeMethod,
         )
     }
 
@@ -299,6 +302,7 @@ class Prefs(context: Context) {
             .putString("autoMusicVolume", s.autoMusicVolume.toString())
             .putString("uiScale", s.uiScale)
             .putBoolean("welcomeOnDrive", s.welcomeOnDrive)
+            .putString("speedVolumeMethod", s.speedVolumeMethod)
             .apply()
     }
 
