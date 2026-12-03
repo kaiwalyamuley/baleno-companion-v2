@@ -66,14 +66,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = CardColor)) { Screen() }
+            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = CardColor)) { Root() }
         }
     }
 }
 
 @SuppressLint("MissingPermission")
 @Composable
-private fun Screen() {
+fun LinkScreen() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { Link.prefs(context) }
     val state by Link.state.collectAsState()

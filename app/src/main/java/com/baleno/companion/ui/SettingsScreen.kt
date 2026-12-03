@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Info
@@ -98,6 +99,7 @@ private enum class Section(val label: String, val icon: ImageVector) {
     Music("Music & sound", Icons.Filled.MusicNote),
     Maps("Maps", Icons.Filled.Map),
     Phone("Phone & voice", Icons.Filled.Smartphone),
+    Cloud("Cloud & phone", Icons.Filled.Cloud),
     System("System", Icons.Filled.Tune),
     About("About", Icons.Filled.Info),
 }
@@ -133,6 +135,7 @@ fun SettingsScreen() {
                     Section.Music -> MusicSettings()
                     Section.Maps -> MapSettings()
                     Section.Phone -> PhoneSettings()
+                    Section.Cloud -> CloudSettings()
                     Section.System -> SystemSettings()
                     Section.About -> AboutPanel(Modifier.fillMaxWidth())
                 }
@@ -920,5 +923,67 @@ private fun open(context: Context, intent: Intent) {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
         Toast.makeText(context, "This head unit doesn't have that settings screen", Toast.LENGTH_LONG).show()
+    }
+}
+
+// ── Cloud & phone ──
+@Composable
+private fun CloudSettings() {
+    val cloud by com.baleno.companion.cloud.Cloud.state.collectAsState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    val fmt = remember { java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()) }
+
+    Group("Baleno Cloud") {
+        item {
+            Item(
+                if (cloud.email != null) "Signed in as ${cloud.email}" else "See your car on your phone",
+                if (cloud.email != null) "Trips, fuel, service and live location sync to your private account"
+                else "Sign in (or create an account) to see trips, fuel, service and where the car is from your phone or any browser",
+            )
+        }
+        if (cloud.email == null) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CompactField(email, { email = it }, "Email", Modifier.fillMaxWidth(), number = false)
+                    OutlinedTextField(
+                        value = password, onValueChange = { password = it }, singleLine = true,
+                        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
+                        placeholder = { Text("Password (6+ characters)", color = Muted) },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillButton("Sign in", primary = true) {
+                            scope.launch { if (com.baleno.companion.cloud.Cloud.signIn(email, password)) password = "" }
+                        }
+                        PillButton("Create account", primary = false) {
+                            scope.launch { com.baleno.companion.cloud.Cloud.signUp(email, password) }
+                        }
+                    }
+                }
+            }
+        } else {
+            item {
+                Toggle("Share live location", "Map and speed while driving; off keeps only trips and parking", cloud.live) { v ->
+                    com.baleno.companion.cloud.Cloud.setLive(v)
+                }
+            }
+            item {
+                Item("Last sync", if (cloud.lastSync > 0) fmt.format(java.util.Date(cloud.lastSync)) else "Not yet") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PillButton("Sync now", primary = true) { com.baleno.companion.cloud.Cloud.syncSoon() }
+                        PillButton("Sign out", primary = false) { com.baleno.companion.cloud.Cloud.signOut() }
+                    }
+                }
+            }
+        }
+        cloud.message?.let { msg -> item { Hint(msg) } }
+    }
+    Group("On your phone") {
+        item { Info("Web app", com.baleno.companion.cloud.Cloud.WEB_APP) }
+        item { Hint("Open the web app on any phone or laptop and sign in with the same email. On Android, \"Add to Home screen\" makes it an app. The Phone Link app also has a Car tab with the same view.") }
     }
 }

@@ -25,6 +25,7 @@ class BalenoApp : Application() {
         Notifications.createChannels(this)
         repository.seedIfNeeded()
         com.baleno.companion.media.BroadcastMeta.register(this)
+        com.baleno.companion.cloud.Cloud.start(this)
         // Keep the colour theme and font style in step with Settings (applied before the first frame).
         MainScope().launch(Dispatchers.Main.immediate) {
             repository.settings.collect { s ->

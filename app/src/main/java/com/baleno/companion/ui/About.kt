@@ -39,6 +39,8 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
+    "Baleno Cloud: see live location, trips, fuel and service on your phone (Settings → Cloud & phone)",
+    "Phone Link app: new Car tab with the cloud view",
     "Night ride wakes up briefly for turns, speed cameras and calls, then goes dark again",
     "Red night mode: Off, Highway, After dark or Smart (tunnels and headlights)",
     "Chime style (Soft, Classic, Sport) and chime volume in Settings → Driving",
