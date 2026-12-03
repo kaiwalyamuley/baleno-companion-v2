@@ -155,10 +155,13 @@ fun AppRoot() {
     val now by rememberNow(30_000)
     val gps by com.baleno.companion.tracking.Gps.health.collectAsState()
     // Re-evaluated every 30 s and when the location becomes known (for real sunrise/sunset).
+    val afterSunset = remember(now, gps.lat != null) { !com.baleno.companion.util.DayNight.isDay(now) }
+    // Smart red mode also goes dark for headlights and tunnels (only when the theme follows the time of day).
+    val smartDark by rememberSmartDark(settings.redMode == "smart" && settings.themeMode == "auto")
     val dark = when (settings.themeMode) {
         "day" -> false
         "night" -> true
-        else -> remember(now, gps.lat != null) { !com.baleno.companion.util.DayNight.isDay(now) }
+        else -> afterSunset || smartDark
     }
     // Night comfort: dim the screen after dark (only this app's window; the head unit's own setting is untouched).
     val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
@@ -169,12 +172,13 @@ fun AppRoot() {
             }
         }
     }
-    // Red night mode on highways: on above 70 km/h after dark, off below 50.
+    // Red night mode: "night"/"smart" whenever it's dark; "highway" above 70 km/h after dark, off below 50.
     val live by Live.status.collectAsState()
     var red by remember { mutableStateOf(false) }
-    LaunchedEffect(live.speedKmh > 70, live.speedKmh < 50, dark, settings.redNight) {
+    LaunchedEffect(live.speedKmh > 70, live.speedKmh < 50, dark, settings.redMode) {
         red = when {
-            !dark || !settings.redNight -> false
+            !dark || settings.redMode == "off" -> false
+            settings.redMode == "night" || settings.redMode == "smart" -> true
             live.gpsFix && live.speedKmh > 70 -> true
             live.speedKmh < 50 -> false
             else -> red

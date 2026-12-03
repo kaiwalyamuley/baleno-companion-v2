@@ -195,7 +195,19 @@ private fun LookSettings() {
         }
         item { Toggle("Night vision", "High contrast after dark", s.nightVision) { v -> repo.prefs.update { it.copy(nightVision = v) } } }
         item { Toggle("Dim after dark", "Lowers brightness at night", s.autoDim) { v -> repo.prefs.update { it.copy(autoDim = v) } } }
-        item { Toggle("Red night mode", "On highways at 70+ km/h after dark", s.redNight) { v -> repo.prefs.update { it.copy(redNight = v) } } }
+        item {
+            Choice(
+                "Red night mode",
+                when (s.redMode) {
+                    "highway" -> "Dim red on highways at 70+ km/h after dark"
+                    "night" -> "Dim red whenever it's dark"
+                    "smart" -> "After dark, in tunnels and when the headlights come on (if your head unit signals them)"
+                    else -> "Off"
+                },
+                listOf("off" to "Off", "highway" to "Highway", "night" to "After dark", "smart" to "Smart"), s.redMode, 4,
+            ) { v -> repo.prefs.update { it.copy(redMode = v, redNight = v != "off") } }
+        }
+        item { Toggle("Night ride wake-up", "Night ride lights up briefly for turns, cameras and calls", s.nightRideWake) { v -> repo.prefs.update { it.copy(nightRideWake = v) } } }
         item { Toggle("Mood theme", "Follows the time of day and weather", s.moodTheme) { v -> repo.prefs.update { it.copy(moodTheme = v) } } }
         item { Toggle("Ambient screensaver", "Low-brightness clock after 2 min parked", s.screensaver) { v -> repo.prefs.update { it.copy(screensaver = v) } } }
     }
@@ -411,9 +423,29 @@ private fun DriveSettings() {
             }
         }
         item { Toggle("100+ chime", "A brighter chime above 100 km/h, repeated every 2 minutes", s.hundredChime) { v -> repo.prefs.update { it.copy(hundredChime = v) } } }
+        item { Toggle("Approaching-limit chime", "A gentle heads-up 5 km/h before the limit", s.nearLimitChime) { v -> repo.prefs.update { it.copy(nearLimitChime = v) } } }
+        item {
+            Choice(
+                "Chime style", null,
+                com.baleno.companion.util.Chime.Style.entries.map { it.name.lowercase() to it.label },
+                s.chimeStyle, 3,
+            ) { v ->
+                repo.prefs.update { it.copy(chimeStyle = v) }
+                com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Overspeed, com.baleno.companion.util.Chime.styleById(v))
+            }
+        }
+        item {
+            val levels = listOf("0.4" to "Quiet", "0.6" to "Medium", "0.8" to "Loud", "1.0" to "Max")
+            val sel = levels.minByOrNull { kotlin.math.abs(it.first.toDouble() - s.chimeVolume) }!!.first
+            Choice("Chime volume", "Next to your music (chimes dip it briefly)", levels, sel, 4) { v ->
+                repo.prefs.update { it.copy(chimeVolume = v.toDouble()) }
+                com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Overspeed, vol = v.toFloat())
+            }
+        }
         item {
             Item("Hear the chimes") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Near") { com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Near) }
                     PillButton("Limit") { com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Overspeed) }
                     PillButton("100+") { com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Hundred) }
                     PillButton("Camera") { com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Camera) }

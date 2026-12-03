@@ -31,6 +31,7 @@ class TripTracker(
         fun roadAlert(camera: Boolean)
         /** Crossed 100 km/h (and every 2 minutes while staying above). */
         fun hundred() {}
+        fun nearLimit() {}
     }
 
     private var roadText: String? = null
@@ -125,6 +126,8 @@ class TripTracker(
     private var lastTripSaveWall = 0L
     private var lastHarshWall = 0L
     private var overspeedActive = false
+    private var nearActive = false
+    private var lastNearWall = 0L
     private var hundredActive = false
     private var lastHundredWall = 0L
     private var breakReminded = false
@@ -227,6 +230,13 @@ class TripTracker(
             } else if (overspeedActive && kmh < limit - 3) {
                 overspeedActive = false
             }
+            // Heads-up 5 km/h before the limit: once per approach, at most once a minute.
+            if (repo.prefs.current.nearLimitChime && !overspeedActive && !nearActive && kmh >= limit - 5 && kmh <= limit + 2 && wall - lastNearWall > 60_000) {
+                nearActive = true; lastNearWall = wall
+                alerts.nearLimit()
+            } else if (nearActive && kmh < limit - 10) {
+                nearActive = false
+            }
             // 100+ chime: on crossing 100 km/h, repeated every 2 minutes while above it.
             if (repo.prefs.current.hundredChime && kmh >= 100 && (!hundredActive || wall - lastHundredWall > 120_000)) {
                 hundredActive = true; lastHundredWall = wall
@@ -311,7 +321,7 @@ class TripTracker(
         stationarySince = null
         breakReminded = false
         overspeedActive = false
-        hundredActive = false
+        hundredActive = false; nearActive = false
         lastSavedPoint = null
         lastTripSaveWall = wall
         return saved

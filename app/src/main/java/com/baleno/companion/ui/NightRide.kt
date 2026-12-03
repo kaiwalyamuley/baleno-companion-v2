@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -25,9 +30,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.baleno.companion.BalenoApp
+import com.baleno.companion.media.NavWatcher
+import com.baleno.companion.phone.PhoneLink
 import com.baleno.companion.tracking.Live
 import com.baleno.companion.ui.theme.Orbitron
 import com.baleno.companion.util.Fmt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Night ride: screen almost off for dark highways, with a faint speed and clock. */
@@ -43,6 +52,28 @@ fun NightRideOverlay() {
     val context = LocalContext.current
     val live by Live.status.collectAsState()
     val now by rememberNow(15_000)
+    // Wake-up: the screen lights up briefly for a turn coming up, a speed camera or breaker, and stays
+    // lit while a call rings, then goes dark again by itself.
+    val settings by BalenoApp.repo.settings.collectAsState()
+    val nav by NavWatcher.instruction.collectAsState()
+    val notifs by PhoneLink.notifications.collectAsState()
+    val ringing = notifs.any { it.isIncomingCall }
+    var awakeUntil by remember { mutableLongStateOf(0L) }
+    var awake by remember { mutableStateOf(false) }
+    var lastTurn by remember { mutableStateOf<String?>(null) }
+    val turnText = nav?.instruction
+    val turnNear = nav?.let { n -> metresOf(n.distance)?.let { it <= 400 } } ?: false
+    LaunchedEffect(turnNear, turnText) {
+        if (turnNear && turnText != lastTurn) { lastTurn = turnText; awakeUntil = System.currentTimeMillis() + 10_000 }
+    }
+    LaunchedEffect(live.roadAlert) {
+        if (live.roadAlert != null) awakeUntil = System.currentTimeMillis() + 8_000
+    }
+    LaunchedEffect(awakeUntil) {
+        val wait = awakeUntil - System.currentTimeMillis()
+        if (wait > 0) { awake = true; delay(wait); awake = false }
+    }
+    if (settings.nightRideWake && (awake || ringing)) return
     // Lowest brightness while it's on; your previous brightness returns on wake.
     val activity = context as? android.app.Activity
     DisposableEffect(Unit) {
@@ -71,4 +102,16 @@ fun NightRideOverlay() {
             Text("Night ride · tap to wake", fontSize = 14.sp, color = dim.copy(alpha = 0.55f))
         }
     }
+}
+
+/** "250 m", "1.2 km", "0.3 mi", "500 ft" → metres (null if it can't be read). */
+internal fun metresOf(distance: String): Int? {
+    val m = Regex("""([0-9]+(?:[.,][0-9]+)?)\s*(km|m|mi|ft)\b""", RegexOption.IGNORE_CASE).find(distance) ?: return null
+    val v = m.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+    return when (m.groupValues[2].lowercase()) {
+        "km" -> v * 1000
+        "mi" -> v * 1609.3
+        "ft" -> v * 0.3048
+        else -> v
+    }.toInt()
 }

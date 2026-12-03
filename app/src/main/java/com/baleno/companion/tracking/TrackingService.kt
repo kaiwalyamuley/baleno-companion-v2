@@ -405,6 +405,10 @@ class TrackingService : Service(), TripTracker.Alerts {
         com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Hundred)
     }
 
+    override fun nearLimit() {
+        com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Near)
+    }
+
     override fun breakReminder(minutes: Int) {
         Notifications.alert(this, 2001, "Time for a break", "You've been driving for $minutes minutes. Take a short break.")
         com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Break)

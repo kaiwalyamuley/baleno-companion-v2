@@ -31,6 +31,8 @@ class BalenoApp : Application() {
                 Look.theme = themeById(s.colorTheme)
                 Look.font = fontById(s.fontStyle)
                 Look.nightVision = s.nightVision
+                com.baleno.companion.util.Chime.style = com.baleno.companion.util.Chime.styleById(s.chimeStyle)
+                com.baleno.companion.util.Chime.volume = s.chimeVolume.toFloat()
                 com.baleno.companion.util.SoundProfile.apply(s.soundProfile)
             }
         }

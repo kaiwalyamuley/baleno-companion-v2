@@ -53,6 +53,16 @@ data class Settings(
     val harshAlerts: Boolean = true,
     /** Extra chime above 100 km/h. */
     val hundredChime: Boolean = true,
+    /** Gentle chime 5 km/h before the speed limit. */
+    val nearLimitChime: Boolean = true,
+    /** Chime style: soft, classic or sport. */
+    val chimeStyle: String = "classic",
+    /** Chime loudness 0..1. */
+    val chimeVolume: Double = 0.8,
+    /** Night ride lights up briefly for turns, calls and cameras. */
+    val nightRideWake: Boolean = true,
+    /** Red night mode: off, highway (70+ after dark), night (always after dark), smart (night, tunnels, headlights). */
+    val redMode: String = "off",
     /** Simplified, large-button Home above 20 km/h. */
     val drivingMode: Boolean = true,
     /** Weather on the Home dashboard (Open-Meteo, location rounded to ~1 km). */
@@ -191,6 +201,11 @@ class Prefs(context: Context) {
             roadAlerts = sp.getBoolean("roadAlerts", d.roadAlerts),
             harshAlerts = sp.getBoolean("harshAlerts", d.harshAlerts),
             hundredChime = sp.getBoolean("hundredChime", d.hundredChime),
+            nearLimitChime = sp.getBoolean("nearLimitChime", d.nearLimitChime),
+            chimeStyle = sp.getString("chimeStyle", d.chimeStyle) ?: d.chimeStyle,
+            chimeVolume = sp.getDouble("chimeVolume", d.chimeVolume),
+            nightRideWake = sp.getBoolean("nightRideWake", d.nightRideWake),
+            redMode = sp.getString("redMode", null) ?: if (sp.getBoolean("redNight", false)) "highway" else "off",
             drivingMode = sp.getBoolean("drivingMode", d.drivingMode),
             weather = sp.getBoolean("weather", d.weather),
             parkLat = sp.getDouble("parkLat", d.parkLat),
@@ -267,6 +282,11 @@ class Prefs(context: Context) {
             .putBoolean("roadAlerts", s.roadAlerts)
             .putBoolean("harshAlerts", s.harshAlerts)
             .putBoolean("hundredChime", s.hundredChime)
+            .putBoolean("nearLimitChime", s.nearLimitChime)
+            .putString("chimeStyle", s.chimeStyle)
+            .putString("chimeVolume", s.chimeVolume.toString())
+            .putBoolean("nightRideWake", s.nightRideWake)
+            .putString("redMode", s.redMode)
             .putBoolean("drivingMode", s.drivingMode)
             .putBoolean("weather", s.weather)
             .putString("parkLat", s.parkLat.toString())

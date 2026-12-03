@@ -39,6 +39,10 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
+    "Night ride wakes up briefly for turns, speed cameras and calls, then goes dark again",
+    "Red night mode: Off, Highway, After dark or Smart (tunnels and headlights)",
+    "Chime style (Soft, Classic, Sport) and chime volume in Settings → Driving",
+    "Gentle approaching-limit chime 5 km/h before the speed limit",
     "Buttons readable on Arctic White, Carbon Lime and Monochrome themes",
     "Drive-start cards stack instead of covering each other; no duplicate call pop-up",
     "Virtual cockpit always follows the Driving screen choice",
