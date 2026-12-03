@@ -646,11 +646,11 @@ private fun SystemSettings() {
         item { Item("Home screen", "Make Baleno the launcher") { PillButton("Set") { open(context, Intent(Settings.ACTION_HOME_SETTINGS)) } } }
         item { Hint("Tip: connect the head unit's Wi-Fi to your JioMotive hotspot so it's online whenever the car is on.") }
     }
+    val tick by rememberNow(3_000)
+    val gpsH by com.baleno.companion.tracking.Gps.health.collectAsState()
+    val linkS by com.baleno.companion.phone.PhoneLink.state.collectAsState()
+    val crashText = remember(tick) { com.baleno.companion.util.CrashGuard.summary(context) }
     Group("Health") {
-        val tick by rememberNow(3_000)
-        val gpsH by com.baleno.companion.tracking.Gps.health.collectAsState()
-        val linkS by com.baleno.companion.phone.PhoneLink.state.collectAsState()
-        val crashText = remember(tick) { com.baleno.companion.util.CrashGuard.summary(context) }
         item { HealthRow("Trip logging", if (live.tracking) "Running" else "Stopped", live.tracking) }
         item { HealthRow("GPS", if (live.gpsFix) "Locked · ${gpsH.satellitesUsed} satellites" else "No fix yet", live.gpsFix) }
         item { HealthRow("Phone Link", linkS.label, linkS == com.baleno.companion.phone.LinkState.CONNECTED) }
