@@ -39,6 +39,7 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
+    "Settings redesigned: categories on the left, clean cards on the right, changes save as you type",
     "Speed volume works on head units with a fixed volume (digital boost)",
     "Speed volume test explains exactly what your head unit allows",
     "Comes back to the dashboard as soon as the song starts",

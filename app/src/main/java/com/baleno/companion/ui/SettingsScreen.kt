@@ -4,93 +4,229 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.baleno.companion.BalenoApp
 import com.baleno.companion.BuildConfig
-import com.baleno.companion.util.WelcomeAudio
 import com.baleno.companion.data.Repository
 import com.baleno.companion.media.NowPlaying
 import com.baleno.companion.tracking.Live
 import com.baleno.companion.tracking.TrackingService
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.ui.unit.sp
 import com.baleno.companion.ui.theme.Accent
 import com.baleno.companion.ui.theme.AccentBrush
 import com.baleno.companion.ui.theme.DashFonts
+import com.baleno.companion.ui.theme.Good
 import com.baleno.companion.ui.theme.LocalPalette
+import com.baleno.companion.ui.theme.Muted
 import com.baleno.companion.ui.theme.OnAccent
 import com.baleno.companion.ui.theme.Themes
-import com.baleno.companion.ui.theme.Good
-import com.baleno.companion.ui.theme.Muted
 import com.baleno.companion.ui.theme.Warn
 import com.baleno.companion.util.CarPhoto
 import com.baleno.companion.util.Fmt
-import com.baleno.companion.util.Perms
+import com.baleno.companion.util.WelcomeAudio
 import kotlinx.coroutines.launch
+
+/** Settings categories shown in the left rail. */
+private enum class Section(val label: String, val icon: ImageVector) {
+    Look("Appearance", Icons.Filled.Palette),
+    Car("My car", Icons.Filled.DirectionsCar),
+    Home("Home screen", Icons.Filled.Dashboard),
+    Drive("Driving", Icons.Filled.Speed),
+    Music("Music & sound", Icons.Filled.MusicNote),
+    Maps("Maps", Icons.Filled.Map),
+    Phone("Phone & voice", Icons.Filled.Smartphone),
+    System("System", Icons.Filled.Tune),
+    About("About", Icons.Filled.Info),
+}
 
 @Composable
 fun SettingsScreen() {
+    var section by rememberSaveable { mutableStateOf(Section.Look) }
+    val context = LocalContext.current
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { NowPlaying.start(context) }
+
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // ── Category rail ──
+        Panel(Modifier.width(230.dp).fillMaxHeight(), padding = 10.dp, spacing = 4.dp) {
+            Text(
+                "Settings", style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 10.dp),
+            )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Section.entries.forEach { sec -> RailItem(sec, sec == section) { section = sec } }
+            }
+        }
+        // ── Selected category ──
+        Crossfade(section, animationSpec = tween(220), modifier = Modifier.weight(1f).fillMaxHeight(), label = "settings") { sec ->
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                when (sec) {
+                    Section.Look -> LookSettings()
+                    Section.Car -> CarSettings()
+                    Section.Home -> HomeSettings()
+                    Section.Drive -> DriveSettings()
+                    Section.Music -> MusicSettings()
+                    Section.Maps -> MapSettings()
+                    Section.Phone -> PhoneSettings()
+                    Section.System -> SystemSettings()
+                    Section.About -> AboutPanel(Modifier.fillMaxWidth())
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RailItem(sec: Section, selected: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth()
+            .pressable(onClick)
+            .clip(RoundedCornerShape(14.dp))
+            .then(if (selected) Modifier.background(AccentBrush) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(sec.icon, contentDescription = null, tint = if (selected) OnAccent else Muted, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(sec.label, style = MaterialTheme.typography.labelLarge, color = if (selected) OnAccent else p.text, maxLines = 1)
+    }
+}
+
+// ───────────────────────────── sections ─────────────────────────────
+
+@Composable
+private fun LookSettings() {
+    val repo = BalenoApp.repo
+    val s by repo.settings.collectAsState()
+    Group("Colour & style") {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Item("Colour theme")
+                ThemePicker(s.colorTheme) { id -> repo.prefs.update { it.copy(colorTheme = id) } }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Item("Font style")
+                FontPicker(s.fontStyle) { id -> repo.prefs.update { it.copy(fontStyle = id) } }
+            }
+        }
+        item {
+            Choice(
+                "Day & night", "Auto follows sunrise and sunset",
+                listOf("auto" to "Auto", "day" to "Day", "night" to "Night"), s.themeMode, 3,
+            ) { v -> repo.prefs.update { it.copy(themeMode = v) } }
+        }
+    }
+    Group("Display") {
+        item {
+            Choice(
+                "Screen size",
+                if (s.uiScale == "compact") "Everything 10% smaller" else "Scaled to your display (9-inch ready)",
+                listOf("auto" to "Fit screen", "compact" to "Compact"), s.uiScale, 2,
+            ) { v -> repo.prefs.update { it.copy(uiScale = v) } }
+        }
+        item { Toggle("Night vision", "High contrast after dark", s.nightVision) { v -> repo.prefs.update { it.copy(nightVision = v) } } }
+        item { Toggle("Dim after dark", "Lowers brightness at night", s.autoDim) { v -> repo.prefs.update { it.copy(autoDim = v) } } }
+        item { Toggle("Red night mode", "On highways at 70+ km/h after dark", s.redNight) { v -> repo.prefs.update { it.copy(redNight = v) } } }
+        item { Toggle("Mood theme", "Follows the time of day and weather", s.moodTheme) { v -> repo.prefs.update { it.copy(moodTheme = v) } } }
+        item { Toggle("Ambient screensaver", "Low-brightness clock after 2 min parked", s.screensaver) { v -> repo.prefs.update { it.copy(screensaver = v) } } }
+    }
+    Group("Ambient lighting") {
+        item {
+            Choice(
+                "Glow",
+                when (s.ambientMode) {
+                    "drive" -> "Blue cruising, amber when sporty, red when speeding"
+                    "music" -> "Breathes with the music, red when speeding"
+                    else -> "Your theme colour, red when speeding"
+                },
+                listOf("drive" to "Driving style", "music" to "Music pulse", "theme" to "Theme only"), s.ambientMode, 3,
+            ) { v -> repo.prefs.update { it.copy(ambientMode = v) } }
+        }
+    }
+}
+
+@Composable
+private fun CarSettings() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = BalenoApp.repo
     val s by repo.settings.collectAsState()
-    val live by Live.status.collectAsState()
-
-    var speedLimit by remember { mutableStateOf(s.speedLimitKmh.toString()) }
-    var breakMin by remember { mutableStateOf(s.breakReminderMin.toString()) }
+    var name by remember { mutableStateOf(s.driverName) }
     var fuelPrice by remember { mutableStateOf(Fmt.num(s.fuelPricePerL, 2)) }
     var kmpl by remember { mutableStateOf(Fmt.num(s.defaultKmpl, 1)) }
-    var name by remember { mutableStateOf(s.driverName) }
-    var homeAddr by remember { mutableStateOf(s.homeAddress) }
-    var workAddr by remember { mutableStateOf(s.workAddress) }
-    var showMapGuide by remember { mutableStateOf(false) }
+    var tank by remember { mutableStateOf(Fmt.num(s.tankLitres, 0)) }
     val initialOdo = remember { Fmt.num(Repository.odometerKm(s), 0) }
     var odo by remember { mutableStateOf(initialOdo) }
-
-    val hasLocation = rememberLocationPermission()
-    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { NowPlaying.start(context) }
-    val hasBackground = remember(hasLocation) { Perms.hasBackgroundLocation(context) }
-
+    var newDriver by remember { mutableStateOf("") }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             if (CarPhoto.save(context, uri)) {
@@ -102,533 +238,522 @@ fun SettingsScreen() {
         }
     }
 
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(
-            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            AccessPanel(Modifier.fillMaxWidth())
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Appearance")
-                Text("Colour theme", color = Muted, style = MaterialTheme.typography.labelLarge)
-                ThemePicker(s.colorTheme) { id -> repo.prefs.update { it.copy(colorTheme = id) } }
-                Text("Font style", color = Muted, style = MaterialTheme.typography.labelLarge)
-                FontPicker(s.fontStyle) { id -> repo.prefs.update { it.copy(fontStyle = id) } }
-                Text("Screen size", color = Muted, style = MaterialTheme.typography.labelLarge)
-                ChoiceGrid(listOf("auto" to "Fit screen (9-inch)", "compact" to "Compact"), s.uiScale, columns = 2) { v ->
-                    repo.prefs.update { it.copy(uiScale = v) }
-                }
-                Text(
-                    "Fit screen scales the whole design to your display (1024×600, 1280×720 or others). Compact shows everything 10% smaller.",
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                SwitchRow("Night vision (high contrast after dark)", s.nightVision) { v -> repo.prefs.update { it.copy(nightVision = v) } }
-                Text("Ambient lighting", color = Muted, style = MaterialTheme.typography.labelLarge)
-                ChoiceGrid(
-                    listOf("drive" to "Driving style", "music" to "Music pulse", "theme" to "Theme only"),
-                    s.ambientMode, columns = 3,
-                ) { v -> repo.prefs.update { it.copy(ambientMode = v) } }
-                Text(
-                    when (s.ambientMode) {
-                        "drive" -> "Calm blue when cruising, amber when driving sportily, red when speeding."
-                        "music" -> "The glow breathes gently while music plays (red when speeding)."
-                        else -> "Glow in your theme colour (red when speeding)."
-                    },
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                Text("Theme", color = Muted, style = MaterialTheme.typography.labelLarge)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("auto" to "Auto (sunrise/sunset)", "day" to "Day", "night" to "Night").forEach { (mode, label) ->
-                        val selected = s.themeMode == mode
-                        Box(
-                            Modifier
-                                .weight(if (mode == "auto") 1.8f else 1f)
-                                .pressable { repo.prefs.update { it.copy(themeMode = mode) } }
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                                .then(
-                                    if (selected) Modifier.background(com.baleno.companion.ui.theme.AccentBrush)
-                                    else Modifier.background(com.baleno.companion.ui.theme.LocalPalette.current.chip)
-                                )
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(label, style = MaterialTheme.typography.labelLarge, color = if (selected) OnAccent else com.baleno.companion.ui.theme.LocalPalette.current.text)
-                        }
-                    }
-                }
+    Group("Your Baleno") {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Item("Car colour", BalenoColors.firstOrNull { it.second == s.carColor }?.first ?: "Custom")
                 CarIllustration(Color(s.carColor), Modifier.fillMaxWidth().height(110.dp), headlights = { 1f })
-                Text(BalenoColors.firstOrNull { it.second == s.carColor }?.first ?: "Custom", color = Muted)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     BalenoColors.forEach { (_, argb) ->
-                        val selected = s.carColor == argb
+                        val on = s.carColor == argb
                         Box(
-                            Modifier
-                                .size(40.dp)
+                            Modifier.size(38.dp)
                                 .pressable { repo.prefs.update { it.copy(carColor = argb) } }
                                 .clip(CircleShape)
                                 .background(Color(argb))
-                                .border(if (selected) 3.dp else 1.dp, if (selected) Accent else com.baleno.companion.ui.theme.LocalPalette.current.tickMinor, CircleShape)
+                                .border(if (on) 3.dp else 1.dp, if (on) Accent else LocalPalette.current.tickMinor, CircleShape)
                         )
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { pickPhoto.launch("image/*") }) { Text("Use my car photo") }
-                    if (s.useCarPhoto) {
-                        OutlinedButton(onClick = { repo.prefs.update { it.copy(useCarPhoto = false) } }) { Text("Use drawing") }
-                    }
-                }
-                OutlinedTextField(
-                    name, { name = it },
-                    label = { Text("Your name (for the greeting)") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                SwitchRow("Welcome animation on start", s.welcomeAnimation) { v -> repo.prefs.update { it.copy(welcomeAnimation = v) } }
-                SwitchRow("Welcome chime on ignition", s.welcomeSound) { v -> repo.prefs.update { it.copy(welcomeSound = v) } }
-                SwitchRow("Spoken greeting on ignition", s.welcomeVoice) { v -> repo.prefs.update { it.copy(welcomeVoice = v) } }
-                SwitchRow("Welcome when driving off after 30+ min parked", s.welcomeOnDrive) { v -> repo.prefs.update { it.copy(welcomeOnDrive = v) } }
-                Text(
-                    "For head units that stay on when the ignition is off (no sleep). The welcome plays as you start the first drive after a long stop.",
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { Welcome.replay.value++ }) { Text("Play animation") }
-                    OutlinedButton(onClick = { WelcomeAudio.play(context, test = true) }) { Text("Test sound") }
-                }
-            }
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Drivers & voice")
-                val profiles = com.baleno.companion.util.Profiles.list(s)
-                Text("Driver profiles", color = Muted, style = MaterialTheme.typography.labelLarge)
-                if (profiles.isEmpty()) {
-                    Text("Add a profile to save this setup (home and work, music app, volume, theme) under a name.", style = MaterialTheme.typography.labelMedium, color = Muted)
-                }
-                profiles.forEach { pr ->
-                    val active = pr.name == s.activeProfile
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(pr.name + if (active) "  ·  driving now" else "", modifier = Modifier.weight(1f), color = if (active) Accent else LocalPalette.current.text)
-                        if (!active) OutlinedButton(onClick = { com.baleno.companion.util.Profiles.switchTo(context, repo.prefs, pr.name) }) { Text("Switch") }
-                        androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
-                        OutlinedButton(onClick = { com.baleno.companion.util.Profiles.remove(repo.prefs, pr.name) }) { Text("Remove") }
-                    }
-                }
-                var newDriver by remember { mutableStateOf("") }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(newDriver, { newDriver = it.take(24) }, label = { Text("New driver name") }, singleLine = true, modifier = Modifier.weight(1f))
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
-                    Button(onClick = {
-                        com.baleno.companion.util.Profiles.add(context, repo.prefs, newDriver)
-                        newDriver = ""
-                    }, enabled = newDriver.isNotBlank()) { Text("Add") }
-                }
-                SwitchRow("Ask \"Who's driving?\" on start", s.askDriver) { v -> repo.prefs.update { it.copy(askDriver = v) } }
-
-                Text("Voice assistant", color = Muted, style = MaterialTheme.typography.labelLarge)
-                Text(
-                    "Hold Home in the dock (or tap the mic on Home) and say \"navigate home\", \"play Arijit Singh\", \"read my messages\" or \"call Mom\". " +
-                        "Needs the Google app (speech recognition) on the head unit. Calling by name uses Phone Link's contacts.",
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                val askCall = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { Voice.start() }) { Text("Try voice") }
-                    OutlinedButton(onClick = { askCall.launch(android.Manifest.permission.CALL_PHONE) }) { Text("Allow calling by voice") }
-                }
-
-                Text("Ambience", color = Muted, style = MaterialTheme.typography.labelLarge)
-                SwitchRow("Theme follows time & weather", s.moodTheme) { v -> repo.prefs.update { it.copy(moodTheme = v) } }
-                SwitchRow("Screensaver after 2 min parked", s.screensaver) { v -> repo.prefs.update { it.copy(screensaver = v) } }
-                SwitchRow("Message summary when a drive starts", s.driveSummary) { v -> repo.prefs.update { it.copy(driveSummary = v) } }
-            }
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Home widgets")
-                Text("Widgets in view", color = Muted, style = MaterialTheme.typography.labelLarge)
-                ChoiceGrid(listOf("2" to "2 large", "3" to "3 compact"), s.widgetsInView.toString(), columns = 2) { v ->
-                    repo.prefs.update { it.copy(widgetsInView = v.toInt()) }
-                }
-                Text("Order and visibility", color = Muted, style = MaterialTheme.typography.labelLarge)
-                val order = widgetLayout(s.widgetOrder, "")
-                val hidden = s.widgetsHidden.split(',').filter { it.isNotBlank() }.toSet()
-                order.forEachIndexed { i, id ->
-                    val name = HomeWidgets.firstOrNull { it.first == id }?.second ?: id
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(name, modifier = Modifier.weight(1f), color = if (id in hidden) Muted else LocalPalette.current.text)
-                        androidx.compose.material3.IconButton(onClick = {
-                            if (i > 0) {
-                                val l = order.toMutableList(); l.add(i - 1, l.removeAt(i))
-                                repo.prefs.update { it.copy(widgetOrder = l.joinToString(",")) }
-                            }
-                        }, enabled = i > 0) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowUp, contentDescription = "Move up") }
-                        androidx.compose.material3.IconButton(onClick = {
-                            if (i < order.lastIndex) {
-                                val l = order.toMutableList(); l.add(i + 1, l.removeAt(i))
-                                repo.prefs.update { it.copy(widgetOrder = l.joinToString(",")) }
-                            }
-                        }, enabled = i < order.lastIndex) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.KeyboardArrowDown, contentDescription = "Move down") }
-                        Switch(checked = id !in hidden, onCheckedChange = { on ->
-                            val next = if (on) hidden - id else hidden + id
-                            repo.prefs.update { it.copy(widgetsHidden = next.joinToString(",")) }
-                        })
-                    }
-                }
-            }
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Driving comfort")
-                SwitchRow("Road speed limits (OpenStreetMap)", s.roadLimits) { v -> repo.prefs.update { it.copy(roadLimits = v) } }
-                Text("Shows the road's limit as a sign and beeps against it; your own limit is used where the road's isn't mapped.", style = MaterialTheme.typography.labelMedium, color = Muted)
-                SwitchRow("Dim the screen after dark", s.autoDim) { v -> repo.prefs.update { it.copy(autoDim = v) } }
-                SwitchRow("Red night mode on highways (70+ km/h)", s.redNight) { v -> repo.prefs.update { it.copy(redNight = v) } }
-                SwitchRow("Lyrics on the Media tab", s.lyrics) { v -> repo.prefs.update { it.copy(lyrics = v) } }
-                SwitchRow("Music suggestion when a drive starts", s.smartMusic) { v -> repo.prefs.update { it.copy(smartMusic = v) } }
-                SwitchRow("Auto-start music above 20 km/h", s.autoMusic) { v -> repo.prefs.update { it.copy(autoMusic = v) } }
-                if (s.autoMusic) {
-                    Text("Start volume: ${(s.autoMusicVolume * 100).toInt()}% · plays your default music app (YouTube Music unless you pick another on the Media tab)", style = MaterialTheme.typography.labelMedium, color = Muted)
-                    androidx.compose.material3.Slider(
-                        value = s.autoMusicVolume.toFloat(), valueRange = 0.1f..0.7f,
-                        onValueChange = { v -> repo.prefs.update { it.copy(autoMusicVolume = v.toDouble()) } },
-                    )
-                }
-                Text("Gestures", color = Muted, style = MaterialTheme.typography.labelLarge)
-                Text(
-                    "Two fingers: swipe up = louder · down = mute · left = next song · right = previous · tap = play/pause\n" +
-                        "Three-finger tap = voice assistant · hold Home in the dock = voice · long-press the speedometer = navigate home\n" +
-                        "Steering voice button: choose Baleno Companion when asked, if your head unit sends it to apps",
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                var tank by remember { mutableStateOf(Fmt.num(s.tankLitres, 0)) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    NumberField(tank, { tank = it }, "Fuel tank size (litres)", Modifier.weight(1f))
-                    androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
-                    OutlinedButton(onClick = {
-                        tank.toDoubleOrNull()?.takeIf { it in 10.0..120.0 }?.let { v -> repo.prefs.update { it.copy(tankLitres = v) } }
-                        Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
-                    }) { Text("Save") }
-                }
-            }
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Phone Link")
-                val linkState by com.baleno.companion.phone.PhoneLink.state.collectAsState()
-                val ancsState by com.baleno.companion.phone.Ancs.state.collectAsState()
-                SwitchRow("Android phone (Baleno Phone Link app)", s.phoneLink) { v ->
-                    repo.prefs.update { it.copy(phoneLink = v) }
-                    if (v) com.baleno.companion.phone.PhoneLink.start(context) else com.baleno.companion.phone.PhoneLink.stop()
-                }
-                Text(linkState.label, style = MaterialTheme.typography.labelMedium, color = Muted)
-                SwitchRow("iPhone (Bluetooth LE notifications)", s.iphoneLink) { v ->
-                    repo.prefs.update { it.copy(iphoneLink = v) }
-                    if (v) com.baleno.companion.phone.Ancs.start(context) else com.baleno.companion.phone.Ancs.stop()
-                }
-                Text(ancsState.label, style = MaterialTheme.typography.labelMedium, color = Muted)
-                var reply by remember { mutableStateOf(s.quickReply) }
-                OutlinedTextField(
-                    reply, { reply = it.take(120) },
-                    label = { Text("Quick reply") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedButton(onClick = {
-                    repo.prefs.update { it.copy(quickReply = reply.trim().ifBlank { it.quickReply }) }
-                    Toast.makeText(context, "Quick reply saved", Toast.LENGTH_SHORT).show()
-                }) { Text("Save quick reply") }
-            }
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Health")
-                val tick by rememberNow(3_000)
-                val gpsH by com.baleno.companion.tracking.Gps.health.collectAsState()
-                val linkS by com.baleno.companion.phone.PhoneLink.state.collectAsState()
-                HealthRow("Trip logging", if (live.tracking) "Running" else "Stopped", live.tracking)
-                HealthRow("GPS", if (live.gpsFix) "Locked · ${gpsH.satellitesUsed} satellites" else "No fix yet", live.gpsFix)
-                HealthRow("Phone Link", linkS.label, linkS == com.baleno.companion.phone.LinkState.CONNECTED)
-                HealthRow("App version", BuildConfig.VERSION_NAME + if (BuildConfig.MEDIA_ACCESS) " · Full" else " · Standard", true)
-                val crashText = remember(tick) { com.baleno.companion.util.CrashGuard.summary(context) }
-                HealthRow("Crashes", crashText, crashText.startsWith("No"))
-                var showLog by remember { mutableStateOf(false) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { showLog = !showLog }) { Text(if (showLog) "Hide crash log" else "Show crash log") }
-                    OutlinedButton(onClick = { com.baleno.companion.util.CrashGuard.clear(context) }) { Text("Clear") }
-                }
-                if (showLog) {
-                    Text(
-                        remember(tick) { com.baleno.companion.util.CrashGuard.log(context) },
-                        style = MaterialTheme.typography.labelMedium, color = Muted, maxLines = 30,
-                    )
-                }
-                Text(
-                    "If the app ever crashes it restarts itself within seconds, and a watchdog restarts trip logging every 15 minutes if Android stopped it.",
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-            }
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Quick settings")
-                QuickSettingsBoard(Modifier.fillMaxWidth())
-            }
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Driving assist")
-                Text("While driving show", color = Muted, style = MaterialTheme.typography.labelLarge)
-                ChoiceGrid(
-                    listOf("cockpit" to "Virtual cockpit", "buttons" to "Big buttons", "off" to "Off"),
-                    s.drivingView, columns = 3,
-                ) { v -> repo.prefs.update { it.copy(drivingView = v) } }
-                Text(
-                    when (s.drivingView) {
-                        "off" -> "Off: the normal Home dashboard stays on screen while you drive."
-                        "buttons" -> "Big buttons: a simplified screen above 20 km/h."
-                        else -> "Virtual cockpit: map, big speed dial, music and next turn above 20 km/h."
-                    },
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                SwitchRow("Eco trainer tips", s.ecoTips) { v -> repo.prefs.update { it.copy(ecoTips = v) } }
-                SwitchRow("Arrival assist (suggest usual destinations)", s.arrivalAssist) { v -> repo.prefs.update { it.copy(arrivalAssist = v) } }
-                SwitchRow("Goodbye card with trip summary", s.goodbyeCard) { v -> repo.prefs.update { it.copy(goodbyeCard = v) } }
-                Text("Sound profile", color = Muted, style = MaterialTheme.typography.labelLarge)
-                ChoiceGrid(com.baleno.companion.util.SoundProfile.profiles, s.soundProfile, columns = 3) { v ->
-                    repo.prefs.update { it.copy(soundProfile = v) }
-                }
-                val tickEq by rememberNow(2_000)
-                Text(
-                    remember(tickEq, s.soundProfile) {
-                        when (com.baleno.companion.util.SoundProfile.supported) {
-                            false -> "This head unit blocks app equalizers. Use its own EQ / DSP app instead."
-                            true -> "Applied to all music through the system equalizer."
-                            null -> "Pick a profile to apply it to all music."
-                        }
-                    },
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                Text("Speed-adaptive volume", color = Muted, style = MaterialTheme.typography.labelLarge)
-                ChoiceGrid(
-                    listOf("off" to "Off", "low" to "Low", "medium" to "Medium", "high" to "High"),
-                    s.speedVolume, columns = 4,
-                    // (the test below uses Medium when this is Off)
-                ) { v -> repo.prefs.update { it.copy(speedVolume = v) } }
-                Text(
-                    "Music gets louder step by step as you speed up and drops back as you slow down. " +
-                        "Change the volume yourself any time: that becomes your new base level.",
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                Text("How to make it louder", color = Muted, style = MaterialTheme.typography.labelLarge)
-                ChoiceGrid(
-                    listOf("auto" to "Auto", "system" to "Android volume", "boost" to "Digital boost"),
-                    s.speedVolumeMethod, columns = 3,
-                ) { v -> repo.prefs.update { it.copy(speedVolumeMethod = v) } }
-                Text(
-                    "Many head units keep Android's volume at maximum and set loudness in their own amplifier (the knob). " +
-                        "Digital boost then adds up to +15 dB to the music instead. Auto picks the one that works. " +
-                        "If neither works, look for \"Speed volume\" / \"Speed compensation\" in the head unit's own sound or car settings.",
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                // In-car test while parked: simulated 0 → 100 → 0 km/h drive.
-                val testStatus by com.baleno.companion.tracking.SpeedVolume.testStatus.collectAsState()
-                OutlinedButton(
-                    onClick = {
-                        com.baleno.companion.tracking.SpeedVolume.runTest(context.applicationContext, scope, s.speedVolume)
-                    },
-                    enabled = testStatus == null,
-                ) { Text(if (testStatus == null) "Test speed volume (play music first)" else "Testing…") }
-                testStatus?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Accent) }
-                SwitchRow("Speed camera & speed breaker alerts", s.roadAlerts) { v -> repo.prefs.update { it.copy(roadAlerts = v) } }
-                SwitchRow("Tone on harsh braking / acceleration", s.harshAlerts) { v -> repo.prefs.update { it.copy(harshAlerts = v) } }
-                SwitchRow("Driving mode (big buttons above 20 km/h)", s.drivingMode) { v -> repo.prefs.update { it.copy(drivingMode = v) } }
-                SwitchRow("Weather on Home", s.weather) { v -> repo.prefs.update { it.copy(weather = v) } }
-                Text(
-                    "Alerts use OpenStreetMap data (coverage varies by city). Weather comes from Open-Meteo; " +
-                        "only your location rounded to about 1 km is sent.",
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                if (!s.parkLat.isNaN() && !s.parkLon.isNaN()) {
-                    ParkingCard(s.parkLat, s.parkLon, "Last parked " + Fmt.dateTime(s.parkTime), Modifier.fillMaxWidth(), qr = 96.dp)
-                }
-            }
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Driving & fuel")
-                NumberField(speedLimit, { speedLimit = it }, "Beep above (km/h)", Modifier.fillMaxWidth())
-                NumberField(breakMin, { breakMin = it }, "Break reminder after (minutes, 0 = off)", Modifier.fillMaxWidth())
-                NumberField(fuelPrice, { fuelPrice = it }, "Petrol price (₹ per litre)", Modifier.fillMaxWidth())
-                NumberField(kmpl, { kmpl = it }, "Mileage until the fuel log has data (km/l)", Modifier.fillMaxWidth())
-                NumberField(odo, { odo = it }, "Current odometer reading (km)", Modifier.fillMaxWidth())
-                Button(onClick = {
-                    repo.prefs.update { cur ->
-                        cur.copy(
-                            speedLimitKmh = speedLimit.toIntOrNull()?.coerceIn(20, 200) ?: cur.speedLimitKmh,
-                            breakReminderMin = breakMin.toIntOrNull()?.coerceIn(0, 600) ?: cur.breakReminderMin,
-                            fuelPricePerL = fuelPrice.toDoubleOrNull()?.takeIf { it > 0 } ?: cur.fuelPricePerL,
-                            defaultKmpl = kmpl.toDoubleOrNull()?.takeIf { it > 0 } ?: cur.defaultKmpl,
-                            driverName = name.trim(),
-                        )
-                    }
-                    if (odo != initialOdo) odo.toDoubleOrNull()?.let { repo.calibrateOdometer(it) }
-                    Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
-                }) { Text("Save settings") }
             }
         }
-
-        Column(
-            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            AboutPanel(Modifier.fillMaxWidth())
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("GPS")
-                GpsDiagnostics()
+        item {
+            Item("Car photo", if (s.useCarPhoto) "Using your photo" else "Using the drawing") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (s.useCarPhoto) PillButton("Use drawing") { repo.prefs.update { it.copy(useCarPhoto = false) } }
+                    PillButton("Choose photo", primary = !s.useCarPhoto) { pickPhoto.launch("image/*") }
+                }
             }
+        }
+        item {
+            Field("Your name", "Used in the greeting", name, width = 220.dp, number = false) { v ->
+                name = v.take(24); repo.prefs.update { it.copy(driverName = name.trim()) }
+            }
+        }
+    }
+    Group("Welcome") {
+        item { Toggle("Welcome animation", "When the app starts", s.welcomeAnimation) { v -> repo.prefs.update { it.copy(welcomeAnimation = v) } } }
+        item { Toggle("Welcome chime", "On ignition", s.welcomeSound) { v -> repo.prefs.update { it.copy(welcomeSound = v) } } }
+        item { Toggle("Spoken greeting", "On ignition", s.welcomeVoice) { v -> repo.prefs.update { it.copy(welcomeVoice = v) } } }
+        item { Toggle("Welcome after a long stop", "Driving off after 30+ min parked (head units that don't sleep)", s.welcomeOnDrive) { v -> repo.prefs.update { it.copy(welcomeOnDrive = v) } } }
+        item {
+            Item("Preview") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Animation") { Welcome.replay.value++ }
+                    PillButton("Sound") { WelcomeAudio.play(context, test = true) }
+                }
+            }
+        }
+    }
+    Group("Drivers") {
+        val profiles = com.baleno.companion.util.Profiles.list(s)
+        if (profiles.isEmpty()) item { Item("No profiles yet", "A profile saves home & work, music app, volume and theme under a name") }
+        profiles.forEach { pr ->
+            val active = pr.name == s.activeProfile
+            item {
+                Item(pr.name, if (active) "Driving now" else null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!active) PillButton("Switch", primary = true) { com.baleno.companion.util.Profiles.switchTo(context, repo.prefs, pr.name) }
+                        PillButton("Remove") { com.baleno.companion.util.Profiles.remove(repo.prefs, pr.name) }
+                    }
+                }
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CompactField(newDriver, { newDriver = it.take(24) }, "New driver name", Modifier.weight(1f), number = false)
+                Spacer(Modifier.width(10.dp))
+                PillButton("Add", primary = newDriver.isNotBlank()) {
+                    if (newDriver.isNotBlank()) { com.baleno.companion.util.Profiles.add(context, repo.prefs, newDriver); newDriver = "" }
+                }
+            }
+        }
+        item { Toggle("Ask who's driving", "When the app starts", s.askDriver) { v -> repo.prefs.update { it.copy(askDriver = v) } } }
+    }
+    Group("Fuel & odometer") {
+        item {
+            Field("Petrol price", "₹ per litre", fuelPrice) { v ->
+                fuelPrice = v; v.toDoubleOrNull()?.takeIf { it > 0 }?.let { p -> repo.prefs.update { it.copy(fuelPricePerL = p) } }
+            }
+        }
+        item {
+            Field("Mileage", "km/l, until the fuel log has data", kmpl) { v ->
+                kmpl = v; v.toDoubleOrNull()?.takeIf { it > 0 }?.let { k -> repo.prefs.update { it.copy(defaultKmpl = k) } }
+            }
+        }
+        item {
+            Field("Fuel tank", "Litres", tank) { v ->
+                tank = v; v.toDoubleOrNull()?.takeIf { it in 10.0..120.0 }?.let { t -> repo.prefs.update { it.copy(tankLitres = t) } }
+            }
+        }
+        item {
+            Item("Odometer", "Current reading in km") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CompactField(odo, { odo = it }, null, Modifier.width(130.dp))
+                    Spacer(Modifier.width(8.dp))
+                    PillButton("Set", primary = odo != initialOdo) {
+                        odo.toDoubleOrNull()?.let { repo.calibrateOdometer(it) }
+                        Toast.makeText(context, "Odometer set", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+}
 
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Music & navigation")
-                SwitchRow("Return to dashboard after starting music", s.musicReturn) { v -> repo.prefs.update { it.copy(musicReturn = v) } }
-                Row(Modifier.fillMaxWidth()) {
-                    Text("Edition", modifier = Modifier.weight(1f))
-                    Text(if (BuildConfig.MEDIA_ACCESS) "Full" else "Standard", color = Good)
+@Composable
+private fun HomeSettings() {
+    val repo = BalenoApp.repo
+    val s by repo.settings.collectAsState()
+    Group("Widgets") {
+        item {
+            Choice("Widgets in view", null, listOf("2" to "2 large", "3" to "3 compact"), s.widgetsInView.toString(), 2) { v ->
+                repo.prefs.update { it.copy(widgetsInView = v.toInt()) }
+            }
+        }
+        val order = widgetLayout(s.widgetOrder, "")
+        val hidden = s.widgetsHidden.split(',').filter { it.isNotBlank() }.toSet()
+        order.forEachIndexed { i, id ->
+            item {
+                val label = HomeWidgets.firstOrNull { it.first == id }?.second ?: id
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, modifier = Modifier.weight(1f), color = if (id in hidden) Muted else LocalPalette.current.text)
+                    IconButton(onClick = {
+                        val l = order.toMutableList(); l.add(i - 1, l.removeAt(i))
+                        repo.prefs.update { it.copy(widgetOrder = l.joinToString(",")) }
+                    }, enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Move up") }
+                    IconButton(onClick = {
+                        val l = order.toMutableList(); l.add(i + 1, l.removeAt(i))
+                        repo.prefs.update { it.copy(widgetOrder = l.joinToString(",")) }
+                    }, enabled = i < order.lastIndex) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Move down") }
+                    Switch(checked = id !in hidden, onCheckedChange = { on ->
+                        val next = if (on) hidden - id else hidden + id
+                        repo.prefs.update { it.copy(widgetsHidden = next.joinToString(",")) }
+                    })
                 }
-                val tick by rememberNow(2_000)
-                Row(Modifier.fillMaxWidth()) {
-                    Text("Song info source", modifier = Modifier.weight(1f))
-                    Text(remember(tick) { NowPlaying.sourceName() }, color = Muted)
-                }
-                SwitchRow("Find missing album art online", s.onlineArt) { v -> repo.prefs.update { it.copy(onlineArt = v) } }
-                Text("Map tab", color = Muted, style = MaterialTheme.typography.labelLarge)
-                ChoiceGrid(
-                    listOf(
-                        "auto" to if (BuildConfig.HAS_MAPS_KEY) "Google (in-app)" else "Auto",
-                        "web" to "Google (web)",
-                        "osm" to "OpenStreetMap",
-                    ),
-                    s.mapEngine, columns = 3,
-                ) { id -> repo.prefs.update { it.copy(mapEngine = id) } }
-                Text(
-                    when {
-                        s.mapEngine == "web" -> "Google Maps website inside the app: search, routes, traffic. No key needed."
-                        s.mapEngine == "osm" -> "Free OpenStreetMap with offline tile cache."
-                        BuildConfig.HAS_MAPS_KEY -> "Native Google Maps (your API key is built in)."
-                        else -> "No Google key built in yet, so Auto uses OpenStreetMap. Tap the guide to add one."
-                    },
-                    style = MaterialTheme.typography.labelMedium, color = Muted,
-                )
-                OutlinedButton(onClick = { showMapGuide = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Google Maps key: step-by-step guide")
-                }
-                if (BuildConfig.MEDIA_ACCESS) {
-                    val access by NowPlaying.hasAccess.collectAsState()
-                    Row(Modifier.fillMaxWidth()) {
-                        Text("Notification access", modifier = Modifier.weight(1f))
-                        Text(if (access) "Allowed" else "Not allowed", color = if (access) Good else Warn)
-                    }
-                    Text(
-                        "Needed for track names and for Google Maps turn-by-turn on the Home screen. " +
-                            "Only the music details and navigation instructions are read. Nothing is stored or sent anywhere.",
-                        style = MaterialTheme.typography.labelMedium, color = Muted,
-                    )
-                    OutlinedButton(onClick = { openNotificationAccess(context) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (access) "Notification access settings" else "Allow notification access")
-                    }
-                    if (!access) {
-                        val lowRam = remember {
-                            (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
-                        }
-                        Text(
-                            buildString {
-                                append("Switch greyed out? ")
-                                if (lowRam) {
-                                    append("This head unit reports itself as a low-memory device, and Android then disables " +
-                                        "the notification access switch for every app. It can still be granted once from a computer with ADB (see the download page). ")
-                                } else {
-                                    append("Open App info below, tap ⋮ (top right) → \"Allow restricted settings\", then try the switch again. ")
-                                }
-                                append("Android ${Build.VERSION.RELEASE} · low-memory mode: ${if (lowRam) "yes" else "no"}")
-                            },
-                            style = MaterialTheme.typography.labelMedium, color = Warn,
+            }
+        }
+    }
+    Group("Dashboard") {
+        item { Toggle("Weather", "Open-Meteo · location rounded to about 1 km", s.weather) { v -> repo.prefs.update { it.copy(weather = v) } } }
+    }
+    Group("Quick settings") {
+        item { QuickSettingsBoard(Modifier.fillMaxWidth()) }
+    }
+}
+
+@Composable
+private fun DriveSettings() {
+    val repo = BalenoApp.repo
+    val s by repo.settings.collectAsState()
+    var speedLimit by remember { mutableStateOf(s.speedLimitKmh.toString()) }
+    var breakMin by remember { mutableStateOf(s.breakReminderMin.toString()) }
+    Group("While driving") {
+        item {
+            Choice(
+                "Driving screen",
+                when (s.drivingView) {
+                    "off" -> "The normal Home dashboard stays on screen"
+                    "buttons" -> "A simplified big-button screen above 20 km/h"
+                    else -> "Map, big speed dial, music and next turn above 20 km/h"
+                },
+                listOf("cockpit" to "Virtual cockpit", "buttons" to "Big buttons", "off" to "Off"), s.drivingView, 3,
+            ) { v -> repo.prefs.update { it.copy(drivingView = v, drivingMode = v != "off") } }
+        }
+        item { Toggle("Eco tips", "Gentle hints for smoother driving", s.ecoTips) { v -> repo.prefs.update { it.copy(ecoTips = v) } } }
+        item { Toggle("Arrival assist", "Suggests your usual destinations", s.arrivalAssist) { v -> repo.prefs.update { it.copy(arrivalAssist = v) } } }
+        item { Toggle("Goodbye card", "Trip summary when you park", s.goodbyeCard) { v -> repo.prefs.update { it.copy(goodbyeCard = v) } } }
+    }
+    Group("Speed & safety") {
+        item {
+            Field("Speed beep", "km/h, where the road's limit isn't known", speedLimit) { v ->
+                speedLimit = v; v.toIntOrNull()?.takeIf { it in 20..200 }?.let { n -> repo.prefs.update { it.copy(speedLimitKmh = n) } }
+            }
+        }
+        item { Toggle("Road speed limits", "Shows the sign and beeps against it (OpenStreetMap)", s.roadLimits) { v -> repo.prefs.update { it.copy(roadLimits = v) } } }
+        item { Toggle("Speed camera & breaker alerts", "OpenStreetMap data, coverage varies by city", s.roadAlerts) { v -> repo.prefs.update { it.copy(roadAlerts = v) } } }
+        item { Toggle("Harsh driving tone", "On hard braking or acceleration", s.harshAlerts) { v -> repo.prefs.update { it.copy(harshAlerts = v) } } }
+        item {
+            Field("Break reminder", "Minutes of driving, 0 = off", breakMin) { v ->
+                breakMin = v; v.toIntOrNull()?.takeIf { it in 0..600 }?.let { n -> repo.prefs.update { it.copy(breakReminderMin = n) } }
+            }
+        }
+    }
+    if (!s.parkLat.isNaN() && !s.parkLon.isNaN()) {
+        Group("Last parked") {
+            item { ParkingCard(s.parkLat, s.parkLon, Fmt.dateTime(s.parkTime), Modifier.fillMaxWidth(), qr = 96.dp) }
+        }
+    }
+}
+
+@Composable
+private fun MusicSettings() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val repo = BalenoApp.repo
+    val s by repo.settings.collectAsState()
+    var advanced by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
+    Group("Playback") {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Toggle("Auto-start music", "Above 20 km/h, in your default music app", s.autoMusic) { v -> repo.prefs.update { it.copy(autoMusic = v) } }
+                if (s.autoMusic) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Start volume", color = Muted, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(110.dp))
+                        Slider(
+                            value = s.autoMusicVolume.toFloat(), valueRange = 0.1f..0.7f,
+                            onValueChange = { v -> repo.prefs.update { it.copy(autoMusicVolume = v.toDouble()) } },
+                            modifier = Modifier.weight(1f),
                         )
-                        OutlinedButton(onClick = { openAppSettings(context) }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Open App info")
-                        }
-                    }
-                } else {
-                    Text(
-                        "Standard edition: Android only lets apps with notification access read other players' songs, " +
-                            "so Standard uses what players share openly:\n" +
-                            "• Spotify: open Spotify → Settings → turn ON \"Device broadcast status\". Song names then appear here, " +
-                            "and album art is found online.\n" +
-                            "• Head-unit music / Bluetooth apps usually work automatically.\n" +
-                            "• YouTube Music, JioSaavn and most others only share with the Full edition. To install Full: " +
-                            "Play Store → profile → Play Protect → ⚙ → turn off \"Scan apps with Play Protect\", install Full " +
-                            "from the download page, allow notification access, then turn scanning back on.",
-                        style = MaterialTheme.typography.labelMedium, color = Muted,
-                    )
-                }
-                OutlinedTextField(
-                    homeAddr, { homeAddr = it },
-                    label = { Text("Home address (for the Home button)") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    workAddr, { workAddr = it },
-                    label = { Text("Work address (for the Work button)") },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                )
-                Button(onClick = {
-                    repo.prefs.update { it.copy(homeAddress = homeAddr.trim(), workAddress = workAddr.trim()) }
-                    Toast.makeText(context, "Addresses saved", Toast.LENGTH_SHORT).show()
-                }) { Text("Save addresses") }
-            }
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Trip logging")
-                SwitchRow("Start automatically", s.autoStart) { v -> repo.prefs.update { it.copy(autoStart = v) } }
-                Text(
-                    if (live.tracking) "Logging is running" else "Logging is stopped",
-                    color = if (live.tracking) Good else Warn,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { TrackingService.start(context) }) { Text("Start") }
-                    OutlinedButton(onClick = { TrackingService.stop(context) }) { Text("Stop") }
-                }
-            }
-
-            Panel(Modifier.fillMaxWidth(), spacing = 10.dp) {
-                SectionTitle("Head unit setup")
-                if (Build.VERSION.SDK_INT >= 29) {
-                    Row(Modifier.fillMaxWidth()) {
-                        Text("Location \"Allow all the time\"", modifier = Modifier.weight(1f))
-                        Text(if (hasBackground) "Granted" else "Missing", color = if (hasBackground) Good else Warn)
+                        Text("${(s.autoMusicVolume * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(48.dp))
                     }
                 }
-                OutlinedButton(onClick = { openAppSettings(context) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Open app permissions")
+            }
+        }
+        item { Toggle("Return to dashboard", "Comes back after a song starts", s.musicReturn) { v -> repo.prefs.update { it.copy(musicReturn = v) } } }
+        item { Toggle("Smart suggestions", "Music idea when a drive starts", s.smartMusic) { v -> repo.prefs.update { it.copy(smartMusic = v) } } }
+        item { Toggle("Lyrics", "On the Media tab", s.lyrics) { v -> repo.prefs.update { it.copy(lyrics = v) } } }
+        item { Toggle("Album art online", "Finds missing covers", s.onlineArt) { v -> repo.prefs.update { it.copy(onlineArt = v) } } }
+    }
+    Group("Sound") {
+        item {
+            val tick by rememberNow(2_000)
+            Choice(
+                "Sound profile",
+                remember(tick, s.soundProfile) {
+                    when (com.baleno.companion.util.SoundProfile.supported) {
+                        false -> "This head unit blocks app equalizers. Use its own EQ app."
+                        true -> "Applied to all music"
+                        null -> "Applied to all music"
+                    }
+                },
+                com.baleno.companion.util.SoundProfile.profiles, s.soundProfile, 3,
+            ) { v -> repo.prefs.update { it.copy(soundProfile = v) } }
+        }
+        item {
+            Choice(
+                "Speed-adaptive volume", "Louder as you speed up; your own volume change becomes the new base",
+                listOf("off" to "Off", "low" to "Low", "medium" to "Medium", "high" to "High"), s.speedVolume, 4,
+            ) { v -> repo.prefs.update { it.copy(speedVolume = v) } }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Item("Advanced", "How speed volume raises loudness") {
+                    PillButton(if (advanced) "Hide" else "Show") { advanced = !advanced }
                 }
-                OutlinedButton(onClick = { requestNoBatteryOptimisation(context) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Stop Android from killing logging")
+                if (advanced) {
+                    ChoiceGrid(
+                        listOf("auto" to "Auto", "system" to "Android volume", "boost" to "Digital boost"),
+                        s.speedVolumeMethod, columns = 3,
+                    ) { v -> repo.prefs.update { it.copy(speedVolumeMethod = v) } }
+                    Hint("Digital boost adds up to +15 dB for head units whose knob controls the amplifier. Auto picks the one that works.")
+                    val testStatus by com.baleno.companion.tracking.SpeedVolume.testStatus.collectAsState()
+                    PillButton(if (testStatus == null) "Test speed volume" else "Testing…") {
+                        if (testStatus == null) com.baleno.companion.tracking.SpeedVolume.runTest(context.applicationContext, scope, s.speedVolume)
+                    }
+                    testStatus?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Accent) }
                 }
-                OutlinedButton(onClick = { open(context, Intent(Settings.ACTION_HOME_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Make this the home screen")
+            }
+        }
+    }
+    Group("Song info") {
+        item { Info("Edition", if (BuildConfig.MEDIA_ACCESS) "Full" else "Standard", ok = true) }
+        item {
+            val tick by rememberNow(2_000)
+            Info("Song info source", remember(tick) { NowPlaying.sourceName() })
+        }
+        if (!BuildConfig.MEDIA_ACCESS) item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Item("Song names missing?", "Standard edition only sees players that share openly") {
+                    PillButton(if (showHelp) "Hide" else "How to fix") { showHelp = !showHelp }
                 }
-                Text(
-                    "Tip: connect the head unit's Wi-Fi to your JioMotive hotspot so it's online whenever the car is on.",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Muted,
+                if (showHelp) Hint(
+                    "• Spotify: Settings → turn on \"Device broadcast status\".\n" +
+                        "• Head-unit music and Bluetooth usually work automatically.\n" +
+                        "• YouTube Music, JioSaavn and others need the Full edition: Play Store → Play Protect → ⚙ → " +
+                        "turn off scanning, install Full from the download page, allow notification access, turn scanning back on."
                 )
             }
         }
     }
+}
 
-    if (showMapGuide) {
+@Composable
+private fun MapSettings() {
+    val repo = BalenoApp.repo
+    val s by repo.settings.collectAsState()
+    var homeAddr by remember { mutableStateOf(s.homeAddress) }
+    var workAddr by remember { mutableStateOf(s.workAddress) }
+    var showGuide by remember { mutableStateOf(false) }
+    Group("Map") {
+        item {
+            Choice(
+                "Map tab",
+                when {
+                    s.mapEngine == "web" -> "Google Maps website: search, routes, traffic"
+                    s.mapEngine == "osm" -> "Free OpenStreetMap with offline cache"
+                    BuildConfig.HAS_MAPS_KEY -> "Native Google Maps (key built in)"
+                    else -> "No Google key yet, so Auto uses OpenStreetMap"
+                },
+                listOf("auto" to if (BuildConfig.HAS_MAPS_KEY) "Google (in-app)" else "Auto", "web" to "Google (web)", "osm" to "OpenStreetMap"),
+                s.mapEngine, 3,
+            ) { id -> repo.prefs.update { it.copy(mapEngine = id) } }
+        }
+        item { Item("Google Maps key", "Step-by-step setup guide") { PillButton("Open guide") { showGuide = true } } }
+    }
+    Group("Saved places") {
+        item {
+            WideField("Home", "For the Home button and \"navigate home\"", homeAddr) { v ->
+                homeAddr = v; repo.prefs.update { it.copy(homeAddress = v.trim()) }
+            }
+        }
+        item {
+            WideField("Work", "For the Work button", workAddr) { v ->
+                workAddr = v; repo.prefs.update { it.copy(workAddress = v.trim()) }
+            }
+        }
+    }
+    if (showGuide) {
         androidx.compose.ui.window.Dialog(
-            onDismissRequest = { showMapGuide = false },
+            onDismissRequest = { showGuide = false },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Box(
-                Modifier.fillMaxSize().padding(24.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                Modifier.fillMaxSize().padding(24.dp).clip(RoundedCornerShape(24.dp))
                     .background(LocalPalette.current.bg).padding(16.dp)
             ) {
                 MapSetup()
-                OutlinedButton(onClick = { showMapGuide = false }, modifier = Modifier.align(Alignment.BottomEnd)) { Text("Close") }
+                PillButton("Close", primary = true, modifier = Modifier.align(Alignment.BottomEnd)) { showGuide = false }
             }
         }
     }
+}
+
+@Composable
+private fun PhoneSettings() {
+    val context = LocalContext.current
+    val repo = BalenoApp.repo
+    val s by repo.settings.collectAsState()
+    val linkState by com.baleno.companion.phone.PhoneLink.state.collectAsState()
+    val ancsState by com.baleno.companion.phone.Ancs.state.collectAsState()
+    var reply by remember { mutableStateOf(s.quickReply) }
+    val askCall = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    Group("Phone Link") {
+        item {
+            Toggle("Android phone", "Baleno Phone Link app · ${linkState.label}", s.phoneLink) { v ->
+                repo.prefs.update { it.copy(phoneLink = v) }
+                if (v) com.baleno.companion.phone.PhoneLink.start(context) else com.baleno.companion.phone.PhoneLink.stop()
+            }
+        }
+        item {
+            Toggle("iPhone", "Bluetooth LE notifications · ${ancsState.label}", s.iphoneLink) { v ->
+                repo.prefs.update { it.copy(iphoneLink = v) }
+                if (v) com.baleno.companion.phone.Ancs.start(context) else com.baleno.companion.phone.Ancs.stop()
+            }
+        }
+        item { Toggle("Message summary", "When a drive starts", s.driveSummary) { v -> repo.prefs.update { it.copy(driveSummary = v) } } }
+        item {
+            WideField("Quick reply", "Sent with one tap from a message", reply) { v ->
+                reply = v.take(120); if (reply.isNotBlank()) repo.prefs.update { it.copy(quickReply = reply.trim()) }
+            }
+        }
+    }
+    Group("Voice assistant") {
+        item {
+            Item("Say \"navigate home\", \"play Arijit Singh\", \"read my messages\" or \"call Mom\"",
+                "Hold Home in the dock or tap the mic · needs the Google app")
+        }
+        item {
+            Item("Try it") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Allow calling") { askCall.launch(android.Manifest.permission.CALL_PHONE) }
+                    PillButton("Try voice", primary = true) { Voice.start() }
+                }
+            }
+        }
+    }
+    Group("Gestures") {
+        item { Info("Two-finger swipe up / down", "Louder / mute") }
+        item { Info("Two-finger swipe left / right", "Next / previous song") }
+        item { Info("Two-finger tap", "Play / pause") }
+        item { Info("Three-finger tap · hold Home", "Voice assistant") }
+        item { Info("Long-press the speedometer", "Navigate home") }
+    }
+}
+
+@Composable
+private fun SystemSettings() {
+    val context = LocalContext.current
+    val repo = BalenoApp.repo
+    val s by repo.settings.collectAsState()
+    val live by Live.status.collectAsState()
+    var showLog by remember { mutableStateOf(false) }
+
+    AccessPanel(Modifier.fillMaxWidth())
+    Group("Trip logging") {
+        item { Toggle("Start automatically", "Logs every drive in the background", s.autoStart) { v -> repo.prefs.update { it.copy(autoStart = v) } } }
+        item {
+            Item("Logging", if (live.tracking) "Running" else "Stopped") {
+                if (live.tracking) PillButton("Stop") { TrackingService.stop(context) }
+                else PillButton("Start", primary = true) { TrackingService.start(context) }
+            }
+        }
+    }
+    Group("Head unit") {
+        item { Item("App permissions", "Android's app info page") { PillButton("Open") { openAppSettings(context) } } }
+        item { Item("Battery optimisation", "Stop Android from killing logging") { PillButton("Fix") { requestNoBatteryOptimisation(context) } } }
+        item { Item("Home screen", "Make Baleno the launcher") { PillButton("Set") { open(context, Intent(Settings.ACTION_HOME_SETTINGS)) } } }
+        item { Hint("Tip: connect the head unit's Wi-Fi to your JioMotive hotspot so it's online whenever the car is on.") }
+    }
+    Group("Health") {
+        val tick by rememberNow(3_000)
+        val gpsH by com.baleno.companion.tracking.Gps.health.collectAsState()
+        val linkS by com.baleno.companion.phone.PhoneLink.state.collectAsState()
+        val crashText = remember(tick) { com.baleno.companion.util.CrashGuard.summary(context) }
+        item { HealthRow("Trip logging", if (live.tracking) "Running" else "Stopped", live.tracking) }
+        item { HealthRow("GPS", if (live.gpsFix) "Locked · ${gpsH.satellitesUsed} satellites" else "No fix yet", live.gpsFix) }
+        item { HealthRow("Phone Link", linkS.label, linkS == com.baleno.companion.phone.LinkState.CONNECTED) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { HealthRow("Crashes", crashText, crashText.startsWith("No")) }
+                    Spacer(Modifier.width(12.dp))
+                    PillButton(if (showLog) "Hide log" else "Log") { showLog = !showLog }
+                    Spacer(Modifier.width(8.dp))
+                    PillButton("Clear") { com.baleno.companion.util.CrashGuard.clear(context) }
+                }
+                if (showLog) Hint(remember(tick) { com.baleno.companion.util.CrashGuard.log(context) })
+            }
+        }
+        item { Hint("The app restarts itself after a crash, and a watchdog restarts trip logging every 15 minutes if Android stopped it.") }
+    }
+    Group("GPS") {
+        item { GpsDiagnostics() }
+    }
+}
+
+// ───────────────────────────── building blocks ─────────────────────────────
+
+private class GroupScope {
+    val items = mutableListOf<@Composable () -> Unit>()
+    fun item(content: @Composable () -> Unit) { items += content }
+}
+
+/** A titled card of rows separated by hairlines. */
+@Composable
+private fun Group(title: String, build: GroupScope.() -> Unit) {
+    val items = GroupScope().apply(build).items
+    Column(Modifier.fillMaxWidth()) {
+        BoardLabel(title.uppercase(), Modifier.padding(start = 8.dp, bottom = 8.dp))
+        Panel(Modifier.fillMaxWidth(), padding = 0.dp) {
+            items.forEachIndexed { i, content ->
+                if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 18.dp), thickness = 1.dp, color = LocalPalette.current.tickMinor.copy(alpha = 0.35f))
+                key(i) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) { content() }
+                }
+            }
+        }
+    }
+}
+
+/** Title with an optional one-line hint, and an optional control on the right. */
+@Composable
+private fun Item(title: String, sub: String? = null, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (sub != null) Text(sub, style = MaterialTheme.typography.labelMedium, color = Muted)
+        }
+        if (trailing != null) { Spacer(Modifier.width(14.dp)); trailing() }
+    }
+}
+
+@Composable
+private fun Toggle(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) =
+    Item(title, sub) { Switch(checked = checked, onCheckedChange = onChange) }
+
+@Composable
+private fun Choice(title: String, sub: String?, options: List<Pair<String, String>>, selected: String, columns: Int, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Item(title, sub)
+        ChoiceGrid(options, selected, columns, onSelect)
+    }
+}
+
+@Composable
+private fun Info(title: String, value: String, ok: Boolean? = null) {
+    Item(title) {
+        Text(value, style = MaterialTheme.typography.labelLarge, color = when (ok) { true -> Good; false -> Warn; null -> Muted }, maxLines = 1)
+    }
+}
+
+@Composable
+private fun Hint(text: String) = Text(text, style = MaterialTheme.typography.labelMedium, color = Muted)
+
+/** A short field on the right of the row; saves as you type. */
+@Composable
+private fun Field(title: String, sub: String?, value: String, width: Dp = 130.dp, number: Boolean = true, onChange: (String) -> Unit) =
+    Item(title, sub) { CompactField(value, onChange, null, Modifier.width(width), number) }
+
+/** A full-width field under its title (addresses, messages); saves as you type. */
+@Composable
+private fun WideField(title: String, sub: String?, value: String, onChange: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Item(title, sub)
+        CompactField(value, onChange, null, Modifier.fillMaxWidth(), number = false)
+    }
+}
+
+@Composable
+private fun CompactField(value: String, onChange: (String) -> Unit, placeholder: String?, modifier: Modifier, number: Boolean = true) {
+    OutlinedTextField(
+        value = value, onValueChange = onChange, singleLine = true, modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        placeholder = placeholder?.let { { Text(it, color = Muted) } },
+        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Decimal) else KeyboardOptions.Default,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+    )
 }
 
 /** Equal-width option chips laid out in rows of [columns]. */
