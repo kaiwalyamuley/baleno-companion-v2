@@ -21,7 +21,7 @@ object Chime {
     private const val RATE = 44_100
 
     /** A note: pitch (Hz), start (s), loudness 0..1. */
-    private data class Note(val hz: Double, val at: Double, val gain: Double = 1.0)
+    internal data class Note(val hz: Double, val at: Double, val gain: Double = 1.0)
 
     enum class Kind(internal val notes: List<Note>, internal val decay: Double) {
         /** Above your speed limit (80 km/h by default): a calm two-note "ding-dong" descending a fourth. */
