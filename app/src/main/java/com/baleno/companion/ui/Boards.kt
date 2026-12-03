@@ -364,7 +364,7 @@ internal fun ControlButton(icon: ImageVector, big: Boolean = false, small: Boole
     ) {
         Icon(
             icon, contentDescription = null,
-            tint = if (big) Color.White else LocalPalette.current.text,
+            tint = if (big) com.baleno.companion.ui.theme.OnAccent else LocalPalette.current.text,
             modifier = Modifier.size(if (big) 28.dp else if (small) 18.dp else 22.dp),
         )
     }
@@ -480,9 +480,9 @@ fun TurnCard(distance: String, instruction: String, eta: String, appName: String
                 contentAlignment = Alignment.Center,
             ) {
                 if (arrow != null) {
-                    Image(arrow, contentDescription = "Next turn", colorFilter = ColorFilter.tint(Color.White), modifier = Modifier.size(44.dp))
+                    Image(arrow, contentDescription = "Next turn", colorFilter = ColorFilter.tint(com.baleno.companion.ui.theme.OnAccent), modifier = Modifier.size(44.dp))
                 } else {
-                    Text("↑", fontSize = 34.sp, color = Color.White)
+                    Text("↑", fontSize = 34.sp, color = com.baleno.companion.ui.theme.OnAccent)
                 }
             }
             Spacer(Modifier.width(12.dp))

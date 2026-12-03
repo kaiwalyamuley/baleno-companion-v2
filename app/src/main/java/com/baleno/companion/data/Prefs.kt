@@ -51,6 +51,8 @@ data class Settings(
     val roadAlerts: Boolean = true,
     /** Soft tone on harsh braking / acceleration. */
     val harshAlerts: Boolean = true,
+    /** Extra chime above 100 km/h. */
+    val hundredChime: Boolean = true,
     /** Simplified, large-button Home above 20 km/h. */
     val drivingMode: Boolean = true,
     /** Weather on the Home dashboard (Open-Meteo, location rounded to ~1 km). */
@@ -188,6 +190,7 @@ class Prefs(context: Context) {
             speedVolume = sp.getString("speedVolume", d.speedVolume) ?: d.speedVolume,
             roadAlerts = sp.getBoolean("roadAlerts", d.roadAlerts),
             harshAlerts = sp.getBoolean("harshAlerts", d.harshAlerts),
+            hundredChime = sp.getBoolean("hundredChime", d.hundredChime),
             drivingMode = sp.getBoolean("drivingMode", d.drivingMode),
             weather = sp.getBoolean("weather", d.weather),
             parkLat = sp.getDouble("parkLat", d.parkLat),
@@ -263,6 +266,7 @@ class Prefs(context: Context) {
             .putString("speedVolume", s.speedVolume)
             .putBoolean("roadAlerts", s.roadAlerts)
             .putBoolean("harshAlerts", s.harshAlerts)
+            .putBoolean("hundredChime", s.hundredChime)
             .putBoolean("drivingMode", s.drivingMode)
             .putBoolean("weather", s.weather)
             .putString("parkLat", s.parkLat.toString())

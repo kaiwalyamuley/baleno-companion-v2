@@ -278,6 +278,7 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
         }
         val target = when {
             live.overspeed -> Bad
+            com.baleno.companion.ui.theme.Look.red -> Color(0xFF6E1A13)   // red night mode: dim red glow, never blue
             settings.ambientMode != "drive" -> Accent
             sporty -> Color(0xFFFFA43A)
             live.gpsFix && live.speedKmh > 15 -> Color(0xFF3B82F6)

@@ -390,21 +390,24 @@ class TrackingService : Service(), TripTracker.Alerts {
     }
 
     override fun overspeed(limitKmh: Int) {
-        tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
+        com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Overspeed)
     }
 
     override fun harsh(braking: Boolean) {
-        // Short, soft double blip: noticeable but not alarming.
-        tone?.startTone(ToneGenerator.TONE_PROP_PROMPT, 180)
+        com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Harsh)
     }
 
     override fun roadAlert(camera: Boolean) {
-        tone?.startTone(if (camera) ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD else ToneGenerator.TONE_PROP_ACK, if (camera) 500 else 250)
+        com.baleno.companion.util.Chime.play(if (camera) com.baleno.companion.util.Chime.Kind.Camera else com.baleno.companion.util.Chime.Kind.Breaker)
+    }
+
+    override fun hundred() {
+        com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Hundred)
     }
 
     override fun breakReminder(minutes: Int) {
         Notifications.alert(this, 2001, "Time for a break", "You've been driving for $minutes minutes. Take a short break.")
-        tone?.startTone(ToneGenerator.TONE_PROP_ACK, 600)
+        com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Break)
     }
 
     companion object {

@@ -277,7 +277,7 @@ private fun weatherIcon(w: WeatherNow): ImageVector = when {
 
 /** "☀ 28° · Clear · 31°/22°", refreshed every 30 min while online. */
 @Composable
-fun WeatherChip(modifier: Modifier = Modifier) {
+fun WeatherChip(modifier: Modifier = Modifier, compact: Boolean = false) {
     val enabled = BalenoApp.repo.settings.collectAsState().value.weather
     val gps by Gps.health.collectAsState()
     val online by rememberOnline()
@@ -294,10 +294,12 @@ fun WeatherChip(modifier: Modifier = Modifier) {
         Icon(weatherIcon(now), contentDescription = now.description, tint = Accent2, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(6.dp))
         Text("${now.tempC}°", fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+        if (!compact) {
         Spacer(Modifier.width(8.dp))
         Text(
             "${now.description} · ${now.maxC}°/${now.minC}°" + if (now.rainChance >= 30) " · rain ${now.rainChance}%" else "",
             style = MaterialTheme.typography.labelLarge, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
+        }
     }
 }

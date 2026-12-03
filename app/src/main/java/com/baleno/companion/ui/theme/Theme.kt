@@ -31,8 +31,9 @@ import androidx.compose.ui.unit.sp
 import com.baleno.companion.R
 
 // ── Fixed status colours (same in every theme) ──
-val Good = Color(0xFF22C38E)
-val Warn = Color(0xFFF5A524)
+// In red night mode they turn to dim reds/ambers so nothing glares against the red screen.
+val Good: Color get() = if (Look.red) Color(0xFFC0473A) else Color(0xFF22C38E)
+val Warn: Color get() = if (Look.red) Color(0xFFD9583F) else Color(0xFFF5A524)
 val Bad = Color(0xFFFF4B5C)
 val Ink = Color(0xFF06080C)
 
@@ -111,18 +112,24 @@ object Look {
     var theme by mutableStateOf(Themes.first())
     var font by mutableStateOf(DashFonts.first())
     var nightVision by mutableStateOf(false)
+    /** Red night mode is on: every accent turns dim red (no bright blue/green buttons). */
+    var red by mutableStateOf(false)
 }
 
-val Accent: Color get() = Look.theme.accent
-val Accent2: Color get() = Look.theme.accent2
-val Glow3: Color get() = Look.theme.glow3
-val Glow4: Color get() = Look.theme.glow4
+/** Accent set used in red night mode. */
+val RedTheme = CarTheme("red", "Red night", Color(0xFFB8392C), Color(0xFF8E2A20), Color(0xFF9C3A2E), Color(0xFF6E241C), Color.Black, Color.Black)
+private val cur: CarTheme get() = if (Look.red) RedTheme else Look.theme
+
+val Accent: Color get() = cur.accent
+val Accent2: Color get() = cur.accent2
+val Glow3: Color get() = cur.glow3
+val Glow4: Color get() = cur.glow4
 /** Info/secondary highlight — follows the theme's third colour. */
-val Cyan: Color get() = Look.theme.glow3
-val Violet: Color get() = Look.theme.glow4
+val Cyan: Color get() = cur.glow3
+val Violet: Color get() = cur.glow4
 val AccentBrush: Brush get() = Brush.horizontalGradient(listOf(Accent, Accent2))
 /** Text/icon colour that reads well on top of [AccentBrush]. */
-val OnAccent: Color get() = if (Look.theme.accent.luminance() > 0.45f) Ink else Color.White
+val OnAccent: Color get() = if (Look.red) Color(0xFFFFC2B8) else if (Look.theme.accent.luminance() > 0.45f) Ink else Color.White
 
 /** Display font (digits/headings) and label font for the chosen style. */
 val Orbitron: FontFamily get() = Look.font.display
@@ -284,7 +291,9 @@ private fun animatedPalette(target: CarPalette): CarPalette {
 /** [dark] = night look. Colours cross-fade over 1.5 s when it switches. */
 @Composable
 fun BalenoTheme(dark: Boolean = true, red: Boolean = false, content: @Composable () -> Unit) {
-    val t = Look.theme
+    val redOn = dark && red
+    androidx.compose.runtime.SideEffect { Look.red = redOn }
+    val t = if (redOn) RedTheme else Look.theme
     val f = Look.font
     val target = when {
         dark && red -> RedNightPalette

@@ -98,36 +98,37 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
     val todayKm = trips.filter { it.startTime >= dayStart }.sumOf { it.distanceKm }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // ── Header ──
-        Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+        // ── Header: time and greeting left; one status chip and one group of actions right ──
+        val pal = LocalPalette.current
+        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(Fmt.clock(now), fontFamily = Orbitron, fontSize = 28.sp, fontWeight = FontWeight.Normal)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
             Text(greeting(now, settings.driverName), style = MaterialTheme.typography.bodyMedium, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            WeatherChip()
-            phone?.let { p ->
-                Spacer(Modifier.width(16.dp))
-                Icon(Icons.Filled.Smartphone, contentDescription = null, tint = Muted, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(p.name + (p.battery?.let { " · $it%" } ?: ""), style = MaterialTheme.typography.labelLarge, color = Muted, maxLines = 1)
-                Spacer(Modifier.width(10.dp))
-                Icon(Icons.Filled.Bluetooth, contentDescription = "Phone connected", tint = Muted, modifier = Modifier.size(18.dp))
+            val weatherNow by com.baleno.companion.util.Weather.now.collectAsState()
+            val showWeather = settings.weather && weatherNow != null
+            if (showWeather || phone != null) {
+                Row(
+                    Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(pal.chip).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    WeatherChip(compact = true)
+                    phone?.let { ph ->
+                        if (showWeather) Box(Modifier.padding(horizontal = 12.dp).size(width = 1.dp, height = 18.dp).background(pal.tickMinor))
+                        Icon(Icons.Filled.Smartphone, contentDescription = "Phone connected", tint = Muted, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(ph.name + (ph.battery?.let { " · $it%" } ?: ""), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(14.dp))
-            // Night ride: screen almost off.
-            Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(LocalPalette.current.chip).pressable { NightRide.start() },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.NightsStay, contentDescription = "Night ride (screen off)", tint = LocalPalette.current.text, modifier = Modifier.size(22.dp)) }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Accent.copy(alpha = 0.18f)).pressable { Voice.start() },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Mic, contentDescription = "Voice assistant", tint = Accent, modifier = Modifier.size(22.dp)) }
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(LocalPalette.current.chip).pressable { onOpen(Tab.Apps) },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Apps, contentDescription = "All apps", tint = LocalPalette.current.text, modifier = Modifier.size(22.dp)) }
+            Row(
+                Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(pal.chip).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HeaderAction(Icons.Filled.NightsStay, "Night ride (screen off)") { NightRide.start() }
+                HeaderAction(Icons.Filled.Mic, "Voice assistant") { Voice.start() }
+                HeaderAction(Icons.Filled.Apps, "All apps") { onOpen(Tab.Apps) }
+            }
         }
 
         Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -141,7 +142,8 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
                         detectTapGestures(onLongPress = { navigateTo(context, settings.homeAddress, "Home") })
                     },
                 )
-                Row(
+                // GPS line only when something needs attention.
+                if (gpsUi.level != GpsLevel.OK) Row(
                     Modifier.fillMaxWidth().pressable { showGpsHelp = true }.padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -149,9 +151,10 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Text(gpsUi.text, style = MaterialTheme.typography.labelMedium, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     MiniTile(Fmt.num(Repository.odometerKm(settings), 0), "km odometer", Modifier.weight(1f))
+                    Box(Modifier.size(width = 1.dp, height = 34.dp).background(LocalPalette.current.tickMinor))
                     MiniTile(
                         if (live.tripId != null) Fmt.num(live.tripDistanceM / 1000.0) else Fmt.num(todayKm),
                         if (live.tripId != null) "km this trip" else "km today",
@@ -172,9 +175,16 @@ fun HomeV2(onOpen: (Tab) -> Unit) {
 
 @Composable
 private fun MiniTile(value: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(LocalPalette.current.chip).padding(horizontal = 12.dp, vertical = 8.dp)) {
+    Column(modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, fontFamily = Orbitron, fontSize = 20.sp, maxLines = 1)
         Text(label, style = MaterialTheme.typography.labelMedium, color = Muted, maxLines = 1)
+    }
+}
+
+@Composable
+private fun HeaderAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(36.dp).clip(CircleShape).pressable(onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = label, tint = LocalPalette.current.text, modifier = Modifier.size(21.dp))
     }
 }
 
@@ -213,7 +223,7 @@ private fun NowPlayingCard(modifier: Modifier, onOpen: () -> Unit) {
                         }
                         Text(
                             music.track?.title ?: if (music.playing) "Playing" else "Nothing playing",
-                            fontSize = 26.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            fontSize = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                             modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                         )
                         Text(

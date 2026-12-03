@@ -410,7 +410,17 @@ private fun DriveSettings() {
                 speedLimit = v; v.toIntOrNull()?.takeIf { it in 20..200 }?.let { n -> repo.prefs.update { it.copy(speedLimitKmh = n) } }
             }
         }
-        item { Toggle("Road speed limits", "Shows the sign and beeps against it (OpenStreetMap)", s.roadLimits) { v -> repo.prefs.update { it.copy(roadLimits = v) } } }
+        item { Toggle("100+ chime", "A brighter chime above 100 km/h, repeated every 2 minutes", s.hundredChime) { v -> repo.prefs.update { it.copy(hundredChime = v) } } }
+        item {
+            Item("Hear the chimes") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("Limit") { com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Overspeed) }
+                    PillButton("100+") { com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Hundred) }
+                    PillButton("Camera") { com.baleno.companion.util.Chime.play(com.baleno.companion.util.Chime.Kind.Camera) }
+                }
+            }
+        }
+        item { Toggle("Road speed limits","Shows the sign and beeps against it (OpenStreetMap)", s.roadLimits) { v -> repo.prefs.update { it.copy(roadLimits = v) } } }
         item { Toggle("Speed camera & breaker alerts", "OpenStreetMap data, coverage varies by city", s.roadAlerts) { v -> repo.prefs.update { it.copy(roadAlerts = v) } } }
         item { Toggle("Harsh driving tone", "On hard braking or acceleration", s.harshAlerts) { v -> repo.prefs.update { it.copy(harshAlerts = v) } } }
         item {

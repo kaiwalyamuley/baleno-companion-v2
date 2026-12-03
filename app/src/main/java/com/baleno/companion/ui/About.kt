@@ -39,6 +39,10 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
+    "Premium bell-like chimes for speed, cameras, breakers and breaks",
+    "New 100+ km/h chime (Settings → Driving), with a preview",
+    "Red night mode: every button and glow turns dim red, no bright blue",
+    "Cleaner Home header and speed card; calmer virtual cockpit",
     "Settings redesigned: categories on the left, clean cards on the right, changes save as you type",
     "Speed volume works on head units with a fixed volume (digital boost)",
     "Speed volume test explains exactly what your head unit allows",
