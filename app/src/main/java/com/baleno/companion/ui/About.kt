@@ -39,6 +39,10 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
+    "Buttons readable on Arctic White, Carbon Lime and Monochrome themes",
+    "Drive-start cards stack instead of covering each other; no duplicate call pop-up",
+    "Virtual cockpit always follows the Driving screen choice",
+    "Service, Trips and GPS help match the app's style (and red night mode)",
     "Premium bell-like chimes for speed, cameras, breakers and breaks",
     "New 100+ km/h chime (Settings → Driving), with a preview",
     "Red night mode: every button and glow turns dim red, no bright blue",

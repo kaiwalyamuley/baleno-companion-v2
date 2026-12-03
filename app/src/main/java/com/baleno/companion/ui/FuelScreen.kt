@@ -57,7 +57,7 @@ fun FuelScreen() {
         if (entries.isEmpty()) {
             Text(
                 "Log every fill. Fill the tank to full when you can: mileage is worked out between two full-tank fills.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = com.baleno.companion.ui.theme.Muted,
             )
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -72,7 +72,7 @@ fun FuelScreen() {
                             Text(
                                 "${Fmt.num(e.litres, 2)} L at ₹${Fmt.num(e.pricePerLitre, 2)}/L · odometer ${Fmt.kmValue(e.odometerKm)}" +
                                     if (e.fullTank) " · full tank" else "",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = com.baleno.companion.ui.theme.Muted,
                             )
                         }
                         IconButton(onClick = { confirmDelete = e }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }

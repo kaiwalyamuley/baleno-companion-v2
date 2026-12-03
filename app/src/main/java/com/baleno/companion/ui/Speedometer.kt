@@ -135,7 +135,7 @@ fun Speedometer(
                 val endAng = Math.toRadians((START_DEG + sweep).toDouble())
                 val tip = c + Offset(cos(endAng).toFloat(), sin(endAng).toFloat()) * r
                 drawCircle(Accent.copy(alpha = 0.3f), stroke * 0.95f, tip)
-                drawCircle(if (palette.dark) Color.White else Accent, stroke * 0.42f, tip)
+                drawCircle(if (com.baleno.companion.ui.theme.Look.red) com.baleno.companion.ui.theme.Accent2 else if (palette.dark) Color.White else Accent, stroke * 0.42f, tip)
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

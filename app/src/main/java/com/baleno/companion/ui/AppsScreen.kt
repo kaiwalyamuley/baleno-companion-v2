@@ -43,7 +43,7 @@ fun AppsScreen() {
         value = withContext(Dispatchers.IO) { loadApps(context) }
     }
     if (apps.isEmpty()) {
-        Text("Loading apps…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Loading apps…", color = com.baleno.companion.ui.theme.Muted)
         return
     }
     LazyVerticalGrid(

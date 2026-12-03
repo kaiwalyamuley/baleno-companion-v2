@@ -217,7 +217,7 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
     val replay by Welcome.replay.collectAsState()
     LaunchedEffect(replay) { if (replay > 0) showWelcome = true }
     BackHandler(enabled = tab != Tab.Home) { go(Tab.Home) }
-    val driving = rememberDrivingMode(live, settings.drivingMode)
+    val driving = rememberDrivingMode(live, enabled = true)   // the screen itself is chosen by drivingView (Off = keep Home)
 
     // Goodbye card: a minute parked at the end of a real drive (> 1 km); hides when you move off.
     var showGoodbye by remember { mutableStateOf(false) }
@@ -372,12 +372,17 @@ private fun AppContent(settings: com.baleno.companion.data.Settings) {
         if (live.gpsFix && live.speedKmh > 5 && tab != Tab.Home && !nightOn) {
             HudStrip(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 8.dp))
         }
-        // Drive-start message summary, above the dock.
-        SummaryCard(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp))
-        // Smart music suggestion and low fuel range warning.
-        MusicSuggestionCard(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp))
-        FuelRangeAlert(Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp)) { go(Tab.Car) }
-        // Incoming calls from the phone: Answer / Decline.
+        // Drive-start cards above the dock, stacked so they never cover each other:
+        // message summary, smart music suggestion, low fuel range warning.
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 92.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            SummaryCard(Modifier)
+            MusicSuggestionCard(Modifier)
+            FuelRangeAlert(Modifier) { go(Tab.Car) }
+        }
+        // Incoming calls from the phone: Answer / Decline (the notification toast steps aside below it).
         CallCard(Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
 
         if (showGoodbye && !showWelcome) GoodbyeOverlay { dismissedTrip = live.tripId; showGoodbye = false }

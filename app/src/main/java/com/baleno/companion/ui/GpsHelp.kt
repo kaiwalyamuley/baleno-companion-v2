@@ -117,14 +117,14 @@ fun GpsDiagnostics(modifier: Modifier = Modifier) {
             null,
         )
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { openSettings(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }) { Text("Location settings") }
-            OutlinedButton(onClick = {
+            PillButton("Location settings", primary = true) { openSettings(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
+            PillButton("Permissions") {
                 openSettings(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-            }) { Text("Permissions") }
-            OutlinedButton(onClick = {
+            }
+            PillButton("Restart GPS") {
                 TrackingService.restart(context)
                 Toast.makeText(context, "Restarting GPS…", Toast.LENGTH_SHORT).show()
-            }) { Text("Restart GPS") }
+            }
         }
     }
 }

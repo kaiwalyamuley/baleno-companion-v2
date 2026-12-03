@@ -65,7 +65,7 @@ fun MaintenanceScreen() {
                 Text("Service & reminders", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     "Odometer ${Fmt.kmValue(odo)}. Correct it in Settings, or log a fuel fill.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = com.baleno.companion.ui.theme.Muted,
                 )
             }
             BigButton("Add", Icons.Filled.Add) { showAdd = true }
@@ -117,7 +117,7 @@ private fun ServicePlanner(sorted: List<Pair<MaintenanceItem, DueInfo>>, setting
         Panel(Modifier.fillMaxWidth(), padding = 14.dp) {
             BoardLabel("NEXT SERVICE")
             if (next == null) {
-                Text("Tap \"Mark done\" after a service to start the countdown.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Tap \"Mark done\" after a service to start the countdown.", color = com.baleno.companion.ui.theme.Muted)
             } else {
                 val (item, due) = next
                 Text(item.name, style = MaterialTheme.typography.titleMedium)
@@ -127,7 +127,7 @@ private fun ServicePlanner(sorted: List<Pair<MaintenanceItem, DueInfo>>, setting
                     big, fontFamily = com.baleno.companion.ui.theme.Orbitron, fontSize = 30.sp,
                     color = when (due.level) { DueLevel.OVERDUE -> Bad; DueLevel.SOON -> Warn; else -> Good },
                 )
-                Text(due.text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(due.text, style = MaterialTheme.typography.labelMedium, color = com.baleno.companion.ui.theme.Muted)
             }
         }
         Panel(Modifier.fillMaxWidth(), padding = 14.dp, spacing = 8.dp) {
@@ -158,13 +158,13 @@ private fun ServicePlanner(sorted: List<Pair<MaintenanceItem, DueInfo>>, setting
         Panel(Modifier.fillMaxWidth(), padding = 14.dp, spacing = 6.dp) {
             BoardLabel("SERVICE HISTORY")
             if (history.isEmpty()) {
-                Text("Every \"Mark done\" is recorded here with the date and odometer.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Every \"Mark done\" is recorded here with the date and odometer.", style = MaterialTheme.typography.labelMedium, color = com.baleno.companion.ui.theme.Muted)
             }
             history.take(30).forEach { r ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(r.itemName, fontWeight = FontWeight.SemiBold)
-                        Text("${Fmt.dateOnly(r.time)} · ${Fmt.kmValue(r.odometerKm)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${Fmt.dateOnly(r.time)} · ${Fmt.kmValue(r.odometerKm)}", style = MaterialTheme.typography.labelMedium, color = com.baleno.companion.ui.theme.Muted)
                     }
                     IconButton(onClick = { repo.deleteServiceRecord(r) }) { Icon(Icons.Filled.Delete, contentDescription = "Remove entry") }
                 }
@@ -179,24 +179,24 @@ private fun MaintenanceCard(item: MaintenanceItem, due: DueInfo, onDone: () -> U
         DueLevel.OVERDUE -> Bad
         DueLevel.SOON -> Warn
         DueLevel.OK -> Good
-        DueLevel.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+        DueLevel.UNKNOWN -> com.baleno.companion.ui.theme.Muted
     }
     Panel(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
         }
-        Text(item.intervalText(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(item.intervalText(), color = com.baleno.companion.ui.theme.Muted)
         Text(due.text, color = color)
         val last = listOfNotNull(
             item.lastDoneDate?.let { Fmt.dateOnly(it) },
             item.lastDoneKm?.let { Fmt.kmValue(it) },
         )
         if (last.isNotEmpty()) {
-            Text("Last done: " + last.joinToString(" at "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Last done: " + last.joinToString(" at "), style = MaterialTheme.typography.labelMedium, color = com.baleno.companion.ui.theme.Muted)
         }
         Spacer(Modifier.height(8.dp))
-        Button(onClick = onDone) { Text("Mark done today") }
+        PillButton("Mark done today", primary = true, onClick = onDone)
     }
 }
 

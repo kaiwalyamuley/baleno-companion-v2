@@ -322,7 +322,7 @@ fun MapFab(icon: ImageVector, active: Boolean = false, onClick: () -> Unit) {
             .border(1.dp, GlassBorder, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = if (active) Color.White else p.text, modifier = Modifier.size(24.dp))
+        Icon(icon, contentDescription = null, tint = if (active) com.baleno.companion.ui.theme.OnAccent else p.text, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -404,7 +404,7 @@ fun MapSetup() {
 private fun SetupStep(n: String, text: String) {
     Row {
         Box(Modifier.size(28.dp).clip(CircleShape).background(AccentBrush), contentAlignment = Alignment.Center) {
-            Text(n, color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text(n, color = com.baleno.companion.ui.theme.OnAccent, style = MaterialTheme.typography.labelLarge)
         }
         Spacer(Modifier.width(10.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 3.dp))

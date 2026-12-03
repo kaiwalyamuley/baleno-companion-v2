@@ -252,6 +252,7 @@ fun NotificationToast(modifier: Modifier = Modifier, driving: Boolean, onOpen: (
     val callsOnly by androidx.compose.runtime.rememberUpdatedState(s.phoneCallsOnly)
     LaunchedEffect(Unit) {
         PhoneLink.incoming.collect { n ->
+            if (n.isIncomingCall) return@collect   // the call card shows it (Answer / Decline)
             if (drivingNow && callsOnly && !PhoneAnnouncer.isCall(n)) return@collect
             current = n
             visible = true

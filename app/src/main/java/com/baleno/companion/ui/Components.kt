@@ -178,9 +178,9 @@ fun BigButton(text: String, icon: ImageVector, modifier: Modifier = Modifier, on
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp), tint = Color.White)
+        Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp), tint = com.baleno.companion.ui.theme.OnAccent)
         Spacer(Modifier.width(10.dp))
-        Text(text, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Text(text, style = MaterialTheme.typography.titleMedium, color = com.baleno.companion.ui.theme.OnAccent, fontWeight = FontWeight.SemiBold)
     }
 }
 

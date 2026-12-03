@@ -130,6 +130,8 @@ val Violet: Color get() = cur.glow4
 val AccentBrush: Brush get() = Brush.horizontalGradient(listOf(Accent, Accent2))
 /** Text/icon colour that reads well on top of [AccentBrush]. */
 val OnAccent: Color get() = if (Look.red) Color(0xFFFFC2B8) else if (Look.theme.accent.luminance() > 0.45f) Ink else Color.White
+/** Text on warning banners (white; dim pink in red night mode). */
+val OnAlert: Color get() = if (Look.red) Color(0xFFFFC2B8) else Color.White
 
 /** Display font (digits/headings) and label font for the chosen style. */
 val Orbitron: FontFamily get() = Look.font.display

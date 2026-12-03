@@ -281,7 +281,7 @@ internal fun VolumeSlider(value: Int, max: Int, modifier: Modifier = Modifier, o
         drawRoundRect(Brush.horizontalGradient(listOf(Accent, Accent2), endX = size.width), Offset(0f, y - h / 2), Size(fillW, h), r)
         val thumb = Offset((size.width * frac).coerceIn(11.dp.toPx(), size.width - 11.dp.toPx()), y)
         drawCircle(Accent.copy(alpha = 0.25f), 16.dp.toPx(), thumb)
-        drawCircle(Color.White, 10.dp.toPx(), thumb)
+        drawCircle(if (com.baleno.companion.ui.theme.Look.red) com.baleno.companion.ui.theme.Accent2 else Color.White, 10.dp.toPx(), thumb)
         drawCircle(Accent, 10.dp.toPx(), thumb, style = Stroke(2.dp.toPx()))
     }
 }
@@ -456,9 +456,9 @@ private fun MapButton(onClick: () -> Unit) {
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Filled.Map, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.Map, contentDescription = null, tint = com.baleno.companion.ui.theme.OnAccent, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
-        Text("MAP", style = MaterialTheme.typography.labelMedium, color = Color.White)
+        Text("MAP", style = MaterialTheme.typography.labelMedium, color = com.baleno.companion.ui.theme.OnAccent)
     }
 }
 

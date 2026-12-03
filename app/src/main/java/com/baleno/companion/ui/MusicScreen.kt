@@ -264,7 +264,7 @@ private fun RoundControl(icon: ImageVector, sizeDp: Int, filled: Boolean = false
             .then(if (filled) Modifier.background(AccentBrush) else Modifier.background(p.chip)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = if (filled) Color.White else p.text, modifier = Modifier.size((sizeDp * 0.5f).dp))
+        Icon(icon, contentDescription = null, tint = if (filled) com.baleno.companion.ui.theme.OnAccent else p.text, modifier = Modifier.size((sizeDp * 0.5f).dp))
     }
 }
 
@@ -281,7 +281,7 @@ private fun PlayOnButton(app: MusicApp, modifier: Modifier, onClick: () -> Unit)
     ) {
         app.icon?.let { Image(it, contentDescription = null, modifier = Modifier.size(24.dp).clip(CircleShape)) }
         Spacer(Modifier.width(8.dp))
-        Text("Play on ${app.label}", color = Color.White, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        Text("Play on ${app.label}", color = com.baleno.companion.ui.theme.OnAccent, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 

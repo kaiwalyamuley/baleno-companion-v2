@@ -87,7 +87,7 @@ fun TripsScreen() {
             TripReport(trips, kmpl, settings.fuelPricePerL, now)
             Spacer(Modifier.height(12.dp))
             if (trips.isEmpty()) {
-                Text("No trips yet. Just drive and they'll appear here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No trips yet. Just drive and they'll appear here.", color = com.baleno.companion.ui.theme.Muted)
             }
             var starredOnly by rememberSaveable { mutableStateOf(false) }
             if (trips.isNotEmpty()) {
@@ -109,7 +109,7 @@ fun TripsScreen() {
             } else {
                 Text(
                     "Tap a trip to see its route and details.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = com.baleno.companion.ui.theme.Muted,
                     modifier = Modifier.align(Alignment.Center),
                 )
             }
@@ -159,12 +159,12 @@ private fun TripRow(trip: Trip, selected: Boolean, now: Long, cost: Double, onCl
                 Text(
                     (if (trip.title != null) Fmt.dateTime(trip.startTime) + " · " else "") +
                         "${Fmt.km(trip.distanceM)} · ${Fmt.duration(trip.durationMs(now))} · ${Fmt.money(cost)}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                    color = com.baleno.companion.ui.theme.Muted, maxLines = 1,
                 )
             }
             Text(
                 if (trip.starred) "★" else "☆", fontSize = 26.sp,
-                color = if (trip.starred) com.baleno.companion.ui.theme.Warn else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (trip.starred) com.baleno.companion.ui.theme.Warn else com.baleno.companion.ui.theme.Muted,
                 modifier = Modifier.clickable { BalenoApp.repo.updateTrip(trip.copy(starred = !trip.starred)) }.padding(horizontal = 8.dp),
             )
             Text(trip.score.toString(), style = MaterialTheme.typography.headlineSmall, color = scoreColor(trip.score))
@@ -187,12 +187,12 @@ private fun TripDetail(trip: Trip, kmpl: Double, price: Double, now: Long, onDel
                 Text(trip.title ?: Fmt.dateTime(trip.startTime), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text(
                     listOfNotNull(if (trip.title != null) Fmt.dateTime(trip.startTime) else null, trip.weather).joinToString("  ·  "),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium, color = com.baleno.companion.ui.theme.Muted,
                 )
             }
             Text(
                 if (trip.starred) "★" else "☆", fontSize = 28.sp,
-                color = if (trip.starred) com.baleno.companion.ui.theme.Warn else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (trip.starred) com.baleno.companion.ui.theme.Warn else com.baleno.companion.ui.theme.Muted,
                 modifier = Modifier.clickable { BalenoApp.repo.updateTrip(trip.copy(starred = !trip.starred)) }.padding(horizontal = 6.dp),
             )
             IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Delete trip") }
@@ -201,7 +201,7 @@ private fun TripDetail(trip: Trip, kmpl: Double, price: Double, now: Long, onDel
         trip.songs?.lines()?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.let { songs ->
             Text(
                 "♪ " + songs.take(3).joinToString("  ·  ") + if (songs.size > 3) "  +${songs.size - 3} more" else "",
-                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                style = MaterialTheme.typography.labelMedium, color = com.baleno.companion.ui.theme.Muted, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
         }
@@ -315,7 +315,7 @@ private fun TripReport(trips: List<Trip>, kmpl: Double, price: Double, now: Long
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(6f),
                         )
                     }
-                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = com.baleno.companion.ui.theme.Muted, maxLines = 1)
                 }
             }
         }

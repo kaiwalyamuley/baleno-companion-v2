@@ -176,9 +176,9 @@ fun RoadAlertBanner(text: String?, modifier: Modifier = Modifier) {
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+            Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = com.baleno.companion.ui.theme.OnAlert, modifier = Modifier.size(30.dp))
             Spacer(Modifier.width(12.dp))
-            Text(text.orEmpty(), color = Color.White, fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 24.sp, maxLines = 1)
+            Text(text.orEmpty(), color = com.baleno.companion.ui.theme.OnAlert, fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 24.sp, maxLines = 1)
         }
     }
 }
@@ -243,7 +243,7 @@ fun HudStrip(modifier: Modifier = Modifier) {
 @Composable
 fun LimitSign(limit: Int, size: androidx.compose.ui.unit.Dp = 46.dp) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(Color.White)
+        Modifier.size(size).clip(CircleShape).background(if (com.baleno.companion.ui.theme.Look.red) Color(0xFFCFC2BF) else Color.White)
             .border((size.value * 0.11f).dp, Color(0xFFE11D2E), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
