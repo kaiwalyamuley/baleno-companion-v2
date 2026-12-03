@@ -39,6 +39,7 @@ import java.util.Locale
 
 /** What's new in this version, shown under About. */
 private val WhatsNew = listOf(
+    "Fuel gauge on your phone: estimated litres and % left (Baleno Cloud)",
     "Fill-ups added on your phone or the web app appear in the car's fuel log",
     "Phone Link: car moved, parked and low-fuel alerts (Alerts tab)",
     "Baleno Cloud: see live location, trips, fuel and service on your phone (Settings → Cloud & phone)",

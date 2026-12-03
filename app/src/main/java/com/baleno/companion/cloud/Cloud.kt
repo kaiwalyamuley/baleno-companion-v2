@@ -216,7 +216,12 @@ object Cloud {
         val live = Live.status.value
         val gps = Gps.health.value
         val odo = repo.odometerKm()
-        val range = runCatching { fuelRange(repo.db.fuel().observeAll().first(), odo, s.defaultKmpl, s.tankLitres)?.km }.getOrNull()
+        // Same estimate as the car's own fuel screen: last full tank + top-ups − distance at your average km/l.
+        val fuelInfo = runCatching {
+            val entries = repo.db.fuel().observeAll().first()
+            fuelRange(entries, odo, com.baleno.companion.data.fuelStats(entries).avgKmpl ?: s.defaultKmpl, s.tankLitres)
+        }.getOrNull()
+        val range = fuelInfo?.km
         val share = state.value.live
         val j = JSONObject().put("owner", owner).put("updated_at", iso(now))
             .put("moving", live.tripId != null && live.speedKmh > 3)
@@ -228,6 +233,7 @@ object Cloud {
             .put("trip_km", if (live.tripId != null) live.tripDistanceM / 1000.0 else JSONObject.NULL)
             .put("trip_score", if (live.tripId != null) live.driveScore else JSONObject.NULL)
             .put("odometer_km", odo).put("range_km", range ?: JSONObject.NULL)
+            .put("fuel_l", fuelInfo?.litres ?: JSONObject.NULL).put("tank_l", s.tankLitres).put("fuel_estimated", true)
             .put("weather", Weather.now.value?.let { "${it.tempC}° ${it.description}" } ?: JSONObject.NULL)
             .put("now_playing", NowPlaying.track.value?.let { "${it.title} · ${it.artist}".trimEnd(' ', '·') } ?: JSONObject.NULL)
             .put("app_version", BuildConfig.VERSION_NAME)
