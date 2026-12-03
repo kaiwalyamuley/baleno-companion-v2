@@ -1,0 +1,31 @@
+name: Lint
+
+# Android lint over the head-unit app and Phone Link, printed as a readable list.
+on:
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Lint
+        run: gradle :app:lintFullDebug :phone:lintDebug --no-daemon
+      - name: Summary
+        if: always()
+        run: |
+          for f in app/build/reports/lint-results-fullDebug.xml phone/build/reports/lint-results-debug.xml; do
+            echo "=== $f"
+            [ -f "$f" ] || continue
+            echo "--- counts by issue"
+            grep -o 'id="[^"]*"' "$f" | sort | uniq -c | sort -rn
+            echo "--- details"
+            awk '/<issue/{id="";sev="";msg=""} /id="/{match($0,/id="[^"]*"/);id=substr($0,RSTART+4,RLENGTH-5)} /severity="/{match($0,/severity="[^"]*"/);sev=substr($0,RSTART+10,RLENGTH-11)} /message="/{match($0,/message="[^"]*"/);msg=substr($0,RSTART+9,RLENGTH-10)} /<location/{match($0,/file="[^"]*"/);file=substr($0,RSTART+6,RLENGTH-7);sub(/.*\/src\//,"",file);match($0,/line="[^"]*"/);line=substr($0,RSTART+6,RLENGTH-7);print sev" | "id" | "file":"line" | "msg}' "$f" | sort -u
+          done

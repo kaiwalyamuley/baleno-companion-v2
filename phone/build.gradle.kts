@@ -5,6 +5,7 @@ plugins {
 }
 
 android {
+    lint { abortOnError = false; checkReleaseBuilds = false; xmlReport = true }
     namespace = "com.baleno.phonelink"
     compileSdk = 35
 

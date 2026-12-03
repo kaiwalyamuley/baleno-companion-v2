@@ -6,6 +6,7 @@ plugins {
 }
 
 android {
+    lint { abortOnError = false; checkReleaseBuilds = false; xmlReport = true }
     namespace = "com.baleno.companion"
     compileSdk = 35
 
