@@ -262,6 +262,14 @@ object Cloud {
         if (code !in 200..299) throw IllegalStateException("$table: HTTP $code ${body.take(160)}")
     }
 
+    /** Uploads a diagnostic report to the user's cloud account (blocking; call off the main thread). */
+    fun uploadDiagnostic(kind: String, body: String): String {
+        val t = token() ?: return "Not uploaded: sign in under Settings → Cloud & phone first."
+        val row = JSONObject().put("kind", kind).put("app_version", BuildConfig.VERSION_NAME).put("body", body.take(50_000))
+        val (code, resp) = http("POST", "/rest/v1/diagnostics", row.toString(), t, mapOf("Prefer" to "return=minimal"))
+        return if (code in 200..299) "Uploaded to your cloud account." else "Upload failed (HTTP $code ${resp.take(80)})"
+    }
+
     /** A valid access token, refreshed when it's about to expire. Null when signed out or offline. */
     private fun token(): String? {
         val access = sp.getString("access", null) ?: return null

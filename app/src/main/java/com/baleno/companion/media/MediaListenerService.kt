@@ -11,7 +11,13 @@ import android.util.Log
  */
 class MediaListenerService : NotificationListenerService() {
 
+    companion object {
+        /** The connected listener, for the CarPlay check. */
+        @Volatile var instance: MediaListenerService? = null
+    }
+
     override fun onListenerConnected() {
+        instance = this
         NowPlaying.start(applicationContext)
         runCatching {
             activeNotifications?.forEach {
@@ -22,6 +28,7 @@ class MediaListenerService : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        instance = null
         NavWatcher.clear()
         MediaNotif.clear()
     }

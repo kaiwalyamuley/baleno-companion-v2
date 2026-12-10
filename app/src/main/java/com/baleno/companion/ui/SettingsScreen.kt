@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -695,6 +696,40 @@ private fun SystemSettings() {
     val gpsH by com.baleno.companion.tracking.Gps.health.collectAsState()
     val linkS by com.baleno.companion.phone.PhoneLink.state.collectAsState()
     val crashText = remember(tick) { com.baleno.companion.util.CrashGuard.summary(context) }
+    val zScope = rememberCoroutineScope()
+    var zReport by remember { mutableStateOf<String?>(null) }
+    var zStatus by remember { mutableStateOf<String?>(null) }
+    var zBusy by remember { mutableStateOf(false) }
+    Group("CarPlay / ZLink check") {
+        item {
+            Item("Check what CarPlay shares", "Start CarPlay music and navigation on the iPhone, then tap Run") {
+                PillButton(if (zBusy) "Checking…" else "Run", primary = true) {
+                    if (zBusy) return@PillButton
+                    zBusy = true; zStatus = null
+                    zScope.launch {
+                        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.baleno.companion.media.ZLinkProbe.run(context)
+                        }
+                        zReport = r
+                        zStatus = "Uploading…"
+                        zStatus = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.baleno.companion.cloud.Cloud.uploadDiagnostic("zlink", r)
+                        }
+                        zBusy = false
+                    }
+                }
+            }
+        }
+        zStatus?.let { st -> item { Hint(st) } }
+        zReport?.let { rep ->
+            item {
+                Box(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    Text(rep, style = MaterialTheme.typography.labelMedium, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = Muted)
+                }
+            }
+        }
+        item { Hint("Reads only what the CarPlay app shares with Android: its song info and its notifications. Nothing is changed.") }
+    }
     Group("Health") {
         item { HealthRow("Trip logging", if (live.tracking) "Running" else "Stopped", live.tracking) }
         item { HealthRow("GPS", if (live.gpsFix) "Locked · ${gpsH.satellitesUsed} satellites" else "No fix yet", live.gpsFix) }

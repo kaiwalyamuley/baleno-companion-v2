@@ -27,6 +27,9 @@ object BroadcastMeta {
     private var registered = false
     private var last: Track? = null
 
+    /** The most recent raw broadcast (action and extra keys), for the CarPlay check. */
+    @Volatile var lastRaw: String? = null
+
     fun register(context: Context) {
         if (registered) return
         try {
@@ -43,6 +46,7 @@ object BroadcastMeta {
         override fun onReceive(context: Context, intent: Intent) {
             val ex = intent.extras ?: return
             val action = intent.action ?: return
+            lastRaw = "$action · " + ex.keySet().joinToString { k -> "$k=\"${ex.get(k)}\"" }.take(400)
             val title = (ex.get("track") ?: ex.get("title") ?: ex.get("trackName"))?.toString()
             val artist = ex.get("artist")?.toString().orEmpty()
             val playing = when {
